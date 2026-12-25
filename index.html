@@ -1534,7 +1534,7 @@ const shortAngle = (a, b) => {
 
 const CONFIG = {
   tree: { bottom: -3.42, top: 5.82, radius: 3.02 },
-  photoCount: isCoarse ? 11 : 14,
+  photoCount: 15,
   cardW: 1.32,
   cardH: 1.65,
   focusDistance: 5.25,
@@ -2746,6 +2746,23 @@ const cardTitles = [
   'TOGETHER',
   'CHRISTMAS EVE'
 ];
+const blessingPhrases = [
+  '天天开心',
+  '步步安稳',
+  '心有晴空',
+  '自在无忧',
+  '好运绵绵',
+  '笑口常开',
+  '暖意长存',
+  '前路坦荡',
+  '万事从容',
+  '日子明亮',
+  '所愿皆安',
+  '轻松喜乐',
+  '岁岁安然',
+  '常有欢喜',
+  '岁岁清宁'
+];
 const placeholderPalettes = [
   { top: '#0a261b', bottom: '#020604', glow: 'rgba(219, 177, 95, .28)', accent: '#e8cb89' },
   { top: '#2a0d14', bottom: '#070203', glow: 'rgba(185, 62, 70, .26)', accent: '#e6b58a' },
@@ -2913,7 +2930,139 @@ function drawPlaceholderArt(ctx, x, y, width, height, index) {
   ctx.restore();
 }
 
-function createCardTexture(image, index, uploaded = false) {
+function drawBlessingArt(ctx, x, y, width, height, index, phrase) {
+  const palette = placeholderPalettes[index % placeholderPalettes.length];
+  const background = ctx.createLinearGradient(x, y, x + width, y + height);
+  background.addColorStop(0, palette.top);
+  background.addColorStop(0.58, palette.top);
+  background.addColorStop(1, palette.bottom);
+  ctx.fillStyle = background;
+  ctx.fillRect(x, y, width, height);
+
+  const glowX = x + width * (0.5 + Math.sin(index * 1.7) * 0.08);
+  const glowY = y + height * 0.44;
+  const glow = ctx.createRadialGradient(glowX, glowY, 8, glowX, glowY, width * 0.65);
+  glow.addColorStop(0, palette.glow);
+  glow.addColorStop(0.4, palette.glow.replace(/[\d.]+\)$/, '0.08)'));
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(x, y, width, height);
+
+  for (let i = 0; i < 24; i++) {
+    const px = x + ((Math.sin(i * 17.13 + index * 4.2) * 0.5 + 0.5) * width);
+    const py = y + ((Math.cos(i * 9.77 + index) * 0.5 + 0.5) * height);
+    const pr = 5 + ((i * 11) % 30);
+    const bokeh = ctx.createRadialGradient(px, py, 0, px, py, pr);
+    bokeh.addColorStop(0, 'rgba(255,235,190,.12)');
+    bokeh.addColorStop(1, 'rgba(255,235,190,0)');
+    ctx.fillStyle = bokeh;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, TAU);
+    ctx.fill();
+  }
+
+  for (let i = 0; i < 44; i++) {
+    const px = x + ((Math.sin(i * 31.7 + index * 9.3) * 0.5 + 0.5) * width);
+    const py = y + ((Math.cos(i * 19.1 + index * 3.1) * 0.5 + 0.5) * height);
+    ctx.fillStyle = i % 5 === 0 ? 'rgba(245,219,166,.65)' : 'rgba(226,236,224,.24)';
+    ctx.beginPath();
+    ctx.arc(px, py, i % 7 === 0 ? 1.4 : 0.75, 0, TAU);
+    ctx.fill();
+  }
+
+  const cx = x + width * 0.5;
+  const cy = y + height * 0.46;
+  const charSize = Math.min(width * 0.275, height * 0.225);
+  const colGap = charSize * 1.17;
+  const rowGap = charSize * 1.16;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(222, 188, 119, .24)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, charSize * 1.32, 0, TAU);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(222, 188, 119, .1)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, charSize * 1.46, 0, TAU);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(255, 222, 153, .5)';
+  ctx.shadowBlur = 26;
+  const starGradient = ctx.createLinearGradient(cx - 40, y + height * 0.12, cx + 40, y + height * 0.24);
+  starGradient.addColorStop(0, '#fff3ce');
+  starGradient.addColorStop(0.48, '#e6c17c');
+  starGradient.addColorStop(1, '#9e7337');
+  ctx.fillStyle = starGradient;
+  starPath(ctx, cx, y + height * 0.2, width * 0.038, width * 0.015, 5, -Math.PI / 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.globalAlpha = 0.72;
+  ctx.fillStyle = 'rgba(246, 233, 203, .8)';
+  ctx.font = '12px Georgia, serif';
+  drawSpacedText(ctx, 'A CHRISTMAS BLESSING', cx, y + 44, 3.2, 'center');
+  ctx.globalAlpha = 0.46;
+  ctx.font = '9px "Helvetica Neue", sans-serif';
+  drawSpacedText(ctx, `NO. ${String(index + 1).padStart(2, '0')}  ·  MMXXVI`, cx, y + height - 34, 2.8, 'center');
+  ctx.restore();
+
+  const characters = Array.from(phrase).slice(0, 4);
+  const positions = [
+    [cx - colGap * 0.5, cy - rowGap * 0.5],
+    [cx + colGap * 0.5, cy - rowGap * 0.5],
+    [cx - colGap * 0.5, cy + rowGap * 0.5],
+    [cx + colGap * 0.5, cy + rowGap * 0.5]
+  ];
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `${Math.round(charSize)}px "KaiTi", "STKaiti", "Kaiti SC", "Songti SC", "SimSun", serif`;
+  const textGradient = ctx.createLinearGradient(cx - colGap, cy - rowGap, cx + colGap, cy + rowGap);
+  textGradient.addColorStop(0, '#fff8df');
+  textGradient.addColorStop(0.3, '#ecd194');
+  textGradient.addColorStop(0.55, '#f6e4b6');
+  textGradient.addColorStop(0.78, '#c49a58');
+  textGradient.addColorStop(1, '#8e6837');
+  ctx.fillStyle = textGradient;
+  ctx.shadowColor = 'rgba(255, 220, 145, .45)';
+  ctx.shadowBlur = 24;
+  characters.forEach((character, i) => {
+    if (!positions[i]) return;
+    ctx.save();
+    ctx.translate(positions[i][0], positions[i][1]);
+    ctx.rotate((i % 2 === 0 ? -1 : 1) * 0.012);
+    ctx.fillText(character, 0, 0);
+    ctx.restore();
+  });
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(95, 60, 23, .22)';
+  ctx.lineWidth = 1.4;
+  characters.forEach((character, i) => {
+    if (!positions[i]) return;
+    ctx.save();
+    ctx.translate(positions[i][0], positions[i][1]);
+    ctx.rotate((i % 2 === 0 ? -1 : 1) * 0.012);
+    ctx.strokeText(character, 0, 0);
+    ctx.restore();
+  });
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(238, 207, 143, .28)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - charSize * 1.05, y + height * 0.81);
+  ctx.bezierCurveTo(cx - charSize * 0.4, y + height * 0.835, cx + charSize * 0.4, y + height * 0.835, cx + charSize * 1.05, y + height * 0.81);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function createCardTexture(image, index, uploaded = false, blessing = null) {
   const canvas = document.createElement('canvas');
   canvas.width = CARD_TEX_W;
   canvas.height = CARD_TEX_H;
@@ -2985,6 +3134,8 @@ function createCardTexture(image, index, uploaded = false) {
     warmOverlay.addColorStop(1, 'rgba(2, 8, 5, .31)');
     ctx.fillStyle = warmOverlay;
     ctx.fillRect(imageX, imageY, imageW, imageH);
+  } else if (blessing) {
+    drawBlessingArt(ctx, imageX, imageY, imageW, imageH, index, blessing);
   } else {
     drawPlaceholderArt(ctx, imageX, imageY, imageW, imageH, index);
   }
@@ -3040,7 +3191,9 @@ function createCardTexture(image, index, uploaded = false) {
   ctx.font = '14px "Helvetica Neue", Arial, sans-serif';
   drawSpacedText(ctx, `N° ${String(index + 1).padStart(2, '0')}  /  ${String(CONFIG.photoCount).padStart(2, '0')}`, 66, captionY + 34, 2.6);
 
-  const title = uploaded ? 'A MOMENT IN DECEMBER' : cardTitles[index % cardTitles.length];
+  const title = uploaded
+    ? 'A MOMENT IN DECEMBER'
+    : (blessing ? 'A BLESSING FOR YOU' : cardTitles[index % cardTitles.length]);
   const titleGradient = ctx.createLinearGradient(64, 0, CARD_TEX_W - 64, 0);
   titleGradient.addColorStop(0, '#fbf0d6');
   titleGradient.addColorStop(0.64, '#d5b271');
@@ -3051,7 +3204,7 @@ function createCardTexture(image, index, uploaded = false) {
 
   ctx.fillStyle = 'rgba(213, 225, 210, .53)';
   ctx.font = '14px "PingFang SC", "Microsoft YaHei", sans-serif';
-  drawSpacedText(ctx, '把这一刻，挂上圣诞树', 65, captionY + 119, 3.2);
+  drawSpacedText(ctx, blessing ? '愿这份祝福，岁岁常伴' : '把这一刻，挂上圣诞树', 65, captionY + 119, 3.2);
 
   ctx.save();
   ctx.translate(CARD_TEX_W - 88, captionY + 52);
@@ -3143,7 +3296,8 @@ function makeSelectionTexture() {
 const selectionTexture = makeSelectionTexture();
 
 function createPhotoCard(index) {
-  const placeholder = createCardTexture(null, index, false);
+  const blessing = blessingPhrases[index % blessingPhrases.length];
+  const placeholder = createCardTexture(null, index, false, blessing);
   const group = new THREE.Group();
   group.name = `MemoryCard-${index + 1}`;
 
@@ -3216,6 +3370,7 @@ function createPhotoCard(index) {
     selectionMaterial,
     texture: placeholder.texture,
     title: placeholder.title,
+    blessing,
     uploaded: false,
     closed,
     scatter,
@@ -3949,7 +4104,7 @@ const handDebug = {
   videoHeight: 0,
   modelReady: false
 };
-window.__NOEL_DEBUG = { hand, pair, lookHand, orbit, app, handDebug };
+window.__NOEL_DEBUG = { hand, pair, lookHand, orbit, app, handDebug, photoCards, camera };
 
 /* 先把视频裁成与取景器一致的 4:3 画幅再送进 MediaPipe，
    可以避免宽画幅里手掌过小导致漏检。 */
