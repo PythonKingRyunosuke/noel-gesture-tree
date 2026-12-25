@@ -3865,7 +3865,6 @@ function pickPhotoFromHand() {
 function updateAimAndCursor() {
   const secretLock = air.pointing
     || air.active
-    || secret.progress > 0
     || secret.triggering
     || app.easterEggActive;
   const handCard = secretLock ? null : pickPhotoFromHand();
@@ -4529,7 +4528,6 @@ function processHandLandmarks(landmarks, score) {
   const secretActive = !app.focused && (
     airWriting
     || air.active
-    || secret.progress > 0
     || secret.triggering
   );
 
@@ -5151,7 +5149,7 @@ function acceptSecretLetter(letter) {
     return;
   }
 
-  dom.secretHint.textContent = '已识别第 1 个 7 · 5 秒内再写一个 7';
+  dom.secretHint.textContent = '已识别第 1 个 7 · 5 秒内继续 · 期间可做其他动作';
   updateSecretUI();
   scheduleSecretReset(5000);
 }
