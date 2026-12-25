@@ -1427,7 +1427,7 @@ body.is-easter-egg .focus-hint {
     <span class="secret-slot" data-secret-index="0">7</span>
     <span class="secret-slot" data-secret-index="1">7</span>
   </div>
-  <div class="secret-hint" id="secretHint">分别书写两个 7 · 每次保持指向停顿</div>
+  <div class="secret-hint" id="secretHint">写完 7 直接收手 · 5 秒内继续下一个</div>
 </div>
 
 <div class="egg-overlay" id="eggOverlay" aria-hidden="true">
@@ -4578,7 +4578,7 @@ function processHandLandmarks(landmarks, score) {
   dom.camConf.textContent = `TRACK ${String(Math.round(score * 100)).padStart(2, '0')}`;
 
   if (air.pointing || air.active) {
-    setGestureReadout(`空中书写 · 第 ${Math.min(secret.progress + 1, 2)} / 2 个 7`);
+    setGestureReadout(`空中书写 · 写完直接收手 · ${Math.min(secret.progress + 1, 2)} / 2`);
   } else if (!app.focused && (secret.progress > 0 || secret.triggering)) {
     setGestureReadout('隐藏数字进行中 · 还需一个 7');
   } else if (label === 'open') {
@@ -4614,7 +4614,7 @@ function onHandResults(results) {
       lookHand.ready = false;
       updateUI();
     }
-    if (air.active) cancelAirStroke(true);
+    if (air.active) finishAirStroke(true);
     if (air.pointing) {
       air.pointing = false;
       air.lastPointingAt = 0;
@@ -5041,7 +5041,7 @@ window.addEventListener('pagehide', () => {
    隐藏数字 7 · 7 与粒子彩蛋
    ========================================================= */
 const SECRET_SEQUENCE = '77';
-const SECRET_HINT_DEFAULT = '分别书写两个 7 · 每次保持指向停顿';
+const SECRET_HINT_DEFAULT = '写完 7 直接收手 · 5 秒内继续下一个';
 const secret = {
   progress: 0,
   history: [],
@@ -5459,10 +5459,12 @@ function updateAirWriting(landmarks, classification, timestamp) {
     if (air.pointing) {
       air.pointing = false;
       air.lastPointingAt = 0;
-      if (air.active) cancelAirStroke(true);
+      /* 收手/换动作就是这笔数字的自然结束，直接提交识别；
+         识别窗口本身仍由 5 秒计时器控制。 */
+      if (air.active) finishAirStroke(true);
       secret.hintVisible = !secret.consumed && secret.progress > 0;
       dom.secretHint.textContent = secret.progress > 0
-        ? `已独立识别 ${secret.progress} 个 7 · 继续书写`
+        ? `已独立识别 ${secret.progress} 个 7 · 5 秒内继续`
         : SECRET_HINT_DEFAULT;
       updateSecretUI();
     }
