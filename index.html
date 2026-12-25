@@ -5125,11 +5125,11 @@ function resetSecretSequence(hide = true) {
   if (hide) updateSecretUI();
 }
 
-function scheduleSecretReset() {
+function scheduleSecretReset(delay = 5000) {
   clearSecretTimer();
   secret.hideTimer = window.setTimeout(() => {
     resetSecretSequence(true);
-  }, 9000);
+  }, delay);
 }
 
 function acceptSecretLetter(letter) {
@@ -5151,8 +5151,9 @@ function acceptSecretLetter(letter) {
     return;
   }
 
-  dom.secretHint.textContent = '已识别第 1 个 7 · 再单独写一个 7';
+  dom.secretHint.textContent = '已识别第 1 个 7 · 5 秒内再写一个 7';
   updateSecretUI();
+  scheduleSecretReset(5000);
 }
 
 function updateSecretRecognition(landmarks, classification, timestamp) {
