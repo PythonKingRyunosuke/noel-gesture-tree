@@ -5190,6 +5190,7 @@ const egg = {
   context: null,
   maskCanvas: null,
   tintCanvas: null,
+  glowCanvas: null,
   particles: [],
   sparkles: [],
   bursts: [],
@@ -5334,8 +5335,18 @@ function buildEggParticles(originX, originY) {
   tintContext.fillStyle = tintGradient;
   tintContext.fillRect(0, 0, maskWidth, maskHeight);
 
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = maskWidth;
+  glowCanvas.height = maskHeight;
+  const glowContext = glowCanvas.getContext('2d');
+  glowContext.filter = `blur(${Math.max(9, maskWidth * 0.012)}px)`;
+  glowContext.globalAlpha = 0.88;
+  glowContext.drawImage(tint, 0, 0);
+  glowContext.filter = 'none';
+
   egg.maskCanvas = mask;
   egg.tintCanvas = tint;
+  egg.glowCanvas = glowCanvas;
 
   const imageData = maskContext.getImageData(0, 0, maskWidth, maskHeight).data;
   const points = [];
@@ -5377,7 +5388,7 @@ function buildEggParticles(originX, originY) {
       phase: Math.random() * TAU,
       twinkle: lerp(1.8, 5.2, Math.random()),
       color: paletteEntry.color,
-      glow: paletteEntry.glow && Math.random() < 0.42
+      glow: paletteEntry.glow && Math.random() < 0.72
     });
   }
   egg.particles = particles;
@@ -5420,8 +5431,12 @@ function animateEasterEgg(timestamp) {
   context.clearRect(0, 0, width, height);
   context.globalCompositeOperation = 'lighter';
 
-  const underlayAlpha = smooth01(clamp((time - 0.35) / 1.5, 0, 1)) * 0.17;
+  const underlayAlpha = smooth01(clamp((time - 0.35) / 1.5, 0, 1)) * 0.2;
   if (underlayAlpha > 0 && egg.tintCanvas) {
+    if (egg.glowCanvas) {
+      context.globalAlpha = underlayAlpha * (1.55 + Math.sin(time * 1.35) * 0.18);
+      context.drawImage(egg.glowCanvas, 0, 0, width, height);
+    }
     context.globalAlpha = underlayAlpha;
     context.drawImage(egg.tintCanvas, 0, 0, width, height);
   }
@@ -5450,13 +5465,13 @@ function animateEasterEgg(timestamp) {
       particle.size
     );
     if (particle.glow) {
-      context.globalAlpha = alpha * 0.32;
+      context.globalAlpha = alpha * 0.5;
       context.drawImage(
         eggGlowSprite,
-        x - particle.size * 2.3,
-        y - particle.size * 2.3,
-        particle.size * 5.6,
-        particle.size * 5.6
+        x - particle.size * 2.7,
+        y - particle.size * 2.7,
+        particle.size * 6.8,
+        particle.size * 6.8
       );
     }
   }
