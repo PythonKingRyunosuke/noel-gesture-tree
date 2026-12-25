@@ -33,16 +33,24 @@
   - 7 的写法：先写顶部横线，再向左下拉出斜线
   - 桌面端按 `Shift + E` 可预览彩蛋效果
 
-## 手势识别
+## 手势资源加载
 
-页面优先从 `./vendor/mediapipe/` 加载 MediaPipe Tasks Vision。仓库里的正式部署由 GitHub Actions 在构建时自动下载并同域提供：
+手势视觉需要约 22MB 运行时资源。页面会根据访问方式选择更快的来源：
+
+- **本地 localhost**：直接从 `./vendor/mediapipe/` 加载，几乎秒开。
+- **GitHub Pages 线上**：优先使用国内镜像
+  - Tasks Vision JS / WASM：`registry.npmmirror.com`
+  - 手部模型：`gcore.jsdelivr.net`
+  - 模型与 WASM 并行下载
+  - 国内镜像失败时回退到仓库内资源与官方 CDN
+- 首次打开仍需下载约 22MB（通常约 20–40 秒）；资源带有长期浏览器缓存，后续打开会快很多。
+
+资源文件：
 
 - `vision_bundle.js`
 - `vision_wasm_internal.js`
 - `vision_wasm_internal.wasm`
 - `hand_landmarker.task`
-
-本地开发时如果没有这些文件，会自动回退到官方 CDN。
 
 ## 本地运行
 

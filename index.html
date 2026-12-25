@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#04100a">
 <title>NOËL 星愿 · 手势圣诞树</title>
+<link rel="preconnect" href="https://registry.npmmirror.com" crossorigin>
+<link rel="preconnect" href="https://gcore.jsdelivr.net" crossorigin>
 <link rel="preload" href="./vendor/fonts/great-vibes.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./vendor/fonts/allura.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -1654,12 +1656,20 @@ function failScene(message) {
   dom.loaderError.textContent = message;
 }
 
+const handModelObjectUrls = new Set();
+window.addEventListener('pagehide', () => {
+  for (const url of handModelObjectUrls) URL.revokeObjectURL(url);
+  handModelObjectUrls.clear();
+});
+
 /* MediaPipe 必须先于 Three.js 的 WebGL 上下文初始化，
    否则在部分浏览器中模型图会一直停在加载阶段。 */
 let preloadedHandLandmarker = null;
 let handPreloadError = null;
 {
-  dom.loaderCopy.textContent = '正在点亮手势视觉…';
+  dom.loaderCopy.textContent = location.hostname.endsWith('github.io')
+    ? '正在从国内镜像加载手势视觉（首次约 20–40 秒）…'
+    : '正在点亮手势视觉…';
   const preloadPromise = createHandLandmarker();
   let preloadTimer = 0;
   try {
@@ -1668,7 +1678,7 @@ let handPreloadError = null;
       new Promise((_, reject) => {
         preloadTimer = window.setTimeout(
           () => reject(new Error('HAND_MODEL_TIMEOUT')),
-          42000
+          55000
         );
       })
     ]);
@@ -4753,40 +4763,82 @@ async function resolveMediaPipeSources() {
   return remoteSources;
 }
 
-async function buildHandLandmarker(sources) {
-  const vision = await import(sources.bundle);
-  const fileset = await vision.FilesetResolver.forVisionTasks(sources.wasm);
-  return vision.HandLandmarker.createFromOptions(fileset, {
-    baseOptions: {
-      modelAssetPath: sources.model,
-      delegate: 'CPU'
-    },
-    runningMode: 'IMAGE',
-    numHands: 2,
-    minHandDetectionConfidence: 0.45,
-    minHandPresenceConfidence: 0.45,
-    minTrackingConfidence: 0.5
-  });
+function resolveFastMirrorSources() {
+  return {
+    isLocal: false,
+    bundle: 'https://registry.npmmirror.com/@mediapipe/tasks-vision/1.5.0/files/vision_bundle.mjs',
+    wasm: 'https://registry.npmmirror.com/@mediapipe/tasks-vision/1.5.0/files/wasm',
+    model: 'https://gcore.jsdelivr.net/gh/PythonKingRyunosuke/noel-gesture-tree@main/vendor/mediapipe/hand_landmarker.task'
+  };
 }
 
-async function createHandLandmarker() {
-  const sources = await resolveMediaPipeSources();
-  try {
-    return await buildHandLandmarker(sources);
-  } catch (error) {
-    if (!sources.isLocal) throw error;
-    console.warn('[NOËL] 本地手势资源不可用，回退到官方 CDN', error);
-    return buildHandLandmarker(await resolveMediaPipeSourcesForceRemote());
-  }
-}
-
-async function resolveMediaPipeSourcesForceRemote() {
+function resolveOfficialSources() {
   return {
     isLocal: false,
     bundle: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs',
     wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm',
     model: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
   };
+}
+
+async function buildHandLandmarker(sources) {
+  /* 模型与 WASM 同时下载，避免串行等待。 */
+  const modelFetchPromise = fetch(sources.model, { mode: 'cors' })
+    .then(async (response) => {
+      if (!response.ok) throw new Error(`MODEL_HTTP_${response.status}`);
+      return { blob: await response.blob() };
+    })
+    .catch((error) => ({ error }));
+
+  const vision = await import(sources.bundle);
+  const fileset = await vision.FilesetResolver.forVisionTasks(sources.wasm);
+  const modelResult = await modelFetchPromise;
+  if (modelResult.error) throw modelResult.error;
+
+  const modelUrl = URL.createObjectURL(modelResult.blob);
+  handModelObjectUrls.add(modelUrl);
+  try {
+    return await vision.HandLandmarker.createFromOptions(fileset, {
+      baseOptions: {
+        modelAssetPath: modelUrl,
+        delegate: 'CPU'
+      },
+      runningMode: 'IMAGE',
+      numHands: 2,
+      minHandDetectionConfidence: 0.45,
+      minHandPresenceConfidence: 0.45,
+      minTrackingConfidence: 0.5
+    });
+  } catch (error) {
+    URL.revokeObjectURL(modelUrl);
+    handModelObjectUrls.delete(modelUrl);
+    throw error;
+  }
+}
+
+async function createHandLandmarker() {
+  const candidates = [];
+  const forceFast = new URLSearchParams(window.location.search).has('fast');
+  if (location.hostname.endsWith('github.io') || forceFast) {
+    candidates.push(resolveFastMirrorSources());
+  }
+  candidates.push(await resolveMediaPipeSources());
+  candidates.push(resolveOfficialSources());
+
+  const seen = new Set();
+  let lastError = null;
+  for (const sources of candidates) {
+    const key = `${sources.bundle}|${sources.wasm}|${sources.model}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    try {
+      return await buildHandLandmarker(sources);
+    } catch (error) {
+      lastError = error;
+      console.warn('[NOËL] 手势资源源加载失败，尝试下一个源', sources.bundle, error);
+    }
+  }
+  throw lastError || new Error('NO_HAND_SOURCE');
 }
 
 async function initCamera() {
