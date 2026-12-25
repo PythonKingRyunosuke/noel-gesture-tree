@@ -90,6 +90,8 @@ https://pythonkingryunosuke.github.io/noel-gesture-tree/
 
 Three.js · WebGL · GLSL · InstancedMesh · EffectComposer / UnrealBloomPass · MediaPipe Tasks Vision
 
+彩蛋字体使用 **Great Vibes** 与 **Allura**（SIL Open Font License），随项目本地加载。
+
 ## 说明
 
 所有圣诞树元素、照片占位艺术和辉光纹理均由代码在运行时生成。上传的图片只保存在当前浏览器页面内，不会发送到服务器。

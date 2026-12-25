@@ -5,7 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#04100a">
 <title>NOËL 星愿 · 手势圣诞树</title>
+<link rel="preload" href="./vendor/fonts/great-vibes.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./vendor/fonts/allura.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face {
+  font-family: "NoelScript";
+  src: url("./vendor/fonts/great-vibes.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "NoelMonogram";
+  src: url("./vendor/fonts/allura.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 /* =========================================================
    基础与色彩系统
    ========================================================= */
@@ -5202,7 +5218,7 @@ const eggGlowSprite = makeEggGlowSprite();
 function fitEggFont(context, text, fontFamily, baseSize, maxWidth) {
   let size = baseSize;
   while (size > 18) {
-    context.font = `italic ${size}px ${fontFamily}`;
+    context.font = `${size}px ${fontFamily}`;
     if (context.measureText(text).width <= maxWidth) break;
     size *= 0.94;
   }
@@ -5241,35 +5257,37 @@ function buildEggParticles(originX, originY) {
   maskContext.lineCap = 'round';
   maskContext.lineJoin = 'round';
 
-  const scriptFont = '"Brush Script MT", "Segoe Script", "Lucida Calligraphy", "Snell Roundhand", "Great Vibes", cursive';
+  const scriptFont = '"NoelScript", "Great Vibes", "Brush Script MT", "Segoe Script", "Lucida Calligraphy", "Snell Roundhand", cursive';
+  const monogramFont = '"NoelMonogram", "Allura", "Brush Script MT", "Segoe Script", cursive';
   const portrait = height > width * 1.12;
-  const titleBase = portrait ? maskWidth * 0.104 : Math.min(maskWidth * 0.078, 128);
-  const nameBase = portrait ? maskWidth * 0.235 : Math.min(maskWidth * 0.152, 232);
+  const titleBase = portrait ? maskWidth * 0.096 : Math.min(maskWidth * 0.071, 116);
+  const nameBase = portrait ? maskWidth * 0.205 : Math.min(maskWidth * 0.132, 196);
   const titleSize = fitEggFont(maskContext, 'Merry Christmas', scriptFont, titleBase, maskWidth * 0.82);
-  const nameSize = fitEggFont(maskContext, 'QYL', scriptFont, nameBase, maskWidth * 0.62);
+  const nameSize = fitEggFont(maskContext, 'QYL', monogramFont, nameBase, maskWidth * 0.66);
 
-  const titleY = maskHeight * 0.39;
-  const nameY = maskHeight * (portrait ? 0.545 : 0.56);
+  const titleY = maskHeight * (portrait ? 0.335 : 0.34);
+  const nameY = maskHeight * (portrait ? 0.585 : 0.6);
 
-  maskContext.font = `italic ${titleSize}px ${scriptFont}`;
+  maskContext.font = `${titleSize}px ${scriptFont}`;
   maskContext.fillText('Merry Christmas', maskWidth * 0.5, titleY);
+  maskContext.lineWidth = Math.max(0.8, titleSize * 0.011);
+  maskContext.strokeStyle = 'rgba(255,255,255,.72)';
+  maskContext.strokeText('Merry Christmas', maskWidth * 0.5, titleY);
 
   maskContext.save();
   maskContext.shadowColor = 'rgba(255,255,255,.85)';
-  maskContext.shadowBlur = 16;
-  maskContext.font = `italic ${nameSize}px ${scriptFont}`;
-  const nameText = 'QYL';
-  const nameChars = Array.from(nameText);
-  const nameGap = nameSize * 0.11;
-  const nameWidths = nameChars.map((char) => maskContext.measureText(char).width);
-  const nameTotal = nameWidths.reduce((sum, value) => sum + value, 0) + nameGap * (nameChars.length - 1);
-  let nameCursor = maskWidth * 0.5 - nameTotal * 0.5;
-  maskContext.textAlign = 'left';
-  for (let i = 0; i < nameChars.length; i++) {
-    maskContext.fillText(nameChars[i], nameCursor, nameY);
-    nameCursor += nameWidths[i] + nameGap;
+  maskContext.shadowBlur = 18;
+  maskContext.font = `${nameSize}px ${monogramFont}`;
+  if ('letterSpacing' in maskContext) {
+    maskContext.letterSpacing = `${Math.round(nameSize * 0.045)}px`;
   }
-  maskContext.textAlign = 'center';
+  maskContext.fillText('QYL', maskWidth * 0.5, nameY);
+  maskContext.lineWidth = Math.max(1, nameSize * 0.012);
+  maskContext.strokeStyle = 'rgba(255,255,255,.8)';
+  maskContext.strokeText('QYL', maskWidth * 0.5, nameY);
+  if ('letterSpacing' in maskContext) {
+    maskContext.letterSpacing = '0px';
+  }
   maskContext.restore();
 
   maskContext.save();
@@ -5296,7 +5314,9 @@ function buildEggParticles(originX, originY) {
   maskContext.fillStyle = '#fff';
   starPath(maskContext, maskWidth * 0.5, titleY - titleSize * 1.08, maskWidth * 0.026, maskWidth * 0.011, 5, -Math.PI / 2);
   maskContext.fill();
-  starPath(maskContext, maskWidth * 0.19, nameY + nameSize * 0.62, maskWidth * 0.012, maskWidth * 0.005, 5, -Math.PI / 2);
+  starPath(maskContext, maskWidth * 0.17, nameY + nameSize * 0.62, maskWidth * 0.012, maskWidth * 0.005, 5, -Math.PI / 2);
+  maskContext.fill();
+  starPath(maskContext, maskWidth * 0.83, nameY + nameSize * 0.62, maskWidth * 0.012, maskWidth * 0.005, 5, -Math.PI / 2);
   maskContext.fill();
 
   const tint = document.createElement('canvas');
@@ -5475,7 +5495,10 @@ function animateEasterEgg(timestamp) {
   egg.raf = requestAnimationFrame(animateEasterEgg);
 }
 
-function triggerEasterEgg() {
+document.fonts.load('400 100px "NoelScript"', 'Merry Christmas').catch(() => {});
+document.fonts.load('400 100px "NoelMonogram"', 'QYL').catch(() => {});
+
+async function triggerEasterEgg() {
   if (app.easterEggActive) return;
   if (app.focused) closePhotoFocus(true);
   clearAirWriting();
@@ -5495,6 +5518,15 @@ function triggerEasterEgg() {
   dom.eggOverlay.setAttribute('aria-hidden', 'false');
   document.body.classList.add('is-easter-egg');
   dom.handCursor.classList.remove('is-visible', 'is-locked');
+
+  await Promise.race([
+    Promise.all([
+      document.fonts.load('400 100px "NoelScript"', 'Merry Christmas'),
+      document.fonts.load('400 100px "NoelMonogram"', 'QYL')
+    ]),
+    new Promise((resolve) => window.setTimeout(resolve, 700))
+  ]).catch(() => {});
+  if (!app.easterEggActive || !egg.active) return;
 
   buildEggParticles(originX, originY);
   egg.start = performance.now();
