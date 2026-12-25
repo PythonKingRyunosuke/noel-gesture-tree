@@ -1425,7 +1425,7 @@ body.is-easter-egg .focus-hint {
     <span class="secret-slot" data-secret-index="0">7</span>
     <span class="secret-slot" data-secret-index="1">7</span>
   </div>
-  <div class="secret-hint" id="secretHint">食指空中书写 7 · 7 · 写完停顿一下</div>
+  <div class="secret-hint" id="secretHint">分别书写两个 7 · 每次保持指向停顿</div>
 </div>
 
 <div class="egg-overlay" id="eggOverlay" aria-hidden="true">
@@ -4415,9 +4415,9 @@ function processHandLandmarks(landmarks, score) {
   dom.camConf.textContent = `TRACK ${String(Math.round(score * 100)).padStart(2, '0')}`;
 
   if (air.pointing || air.active) {
-    setGestureReadout('空中书写 · 画 7 · 7');
+    setGestureReadout(`空中书写 · 第 ${Math.min(secret.progress + 1, 2)} / 2 个 7`);
   } else if (!app.focused && (secret.progress > 0 || secret.triggering)) {
-    setGestureReadout('隐藏数字进行中 · 7 · 7');
+    setGestureReadout('隐藏数字进行中 · 还需一个 7');
   } else if (label === 'open') {
     setGestureReadout('张开 · 移动光标');
   } else if (label === 'fist') {
@@ -4836,7 +4836,7 @@ window.addEventListener('pagehide', () => {
    隐藏数字 7 · 7 与粒子彩蛋
    ========================================================= */
 const SECRET_SEQUENCE = '77';
-const SECRET_HINT_DEFAULT = '食指空中书写 7 · 7 · 写完停顿一下';
+const SECRET_HINT_DEFAULT = '分别书写两个 7 · 每次保持指向停顿';
 const secret = {
   progress: 0,
   history: [],
@@ -4926,28 +4926,17 @@ function scheduleSecretReset() {
 }
 
 function acceptSecretLetter(letter) {
-  if (secret.triggering || secret.consumed) return;
+  if (secret.triggering || secret.consumed || letter !== '7') return;
   hideIntroHint();
   secret.hintVisible = true;
-  secret.history.push(letter);
-  if (secret.history.length > 6) secret.history.shift();
+  secret.progress = Math.min(SECRET_SEQUENCE.length, secret.progress + 1);
+  clearSecretTimer();
 
-  let matched = 0;
-  for (let length = Math.min(SECRET_SEQUENCE.length, secret.history.length); length >= 1; length--) {
-    const suffix = secret.history.slice(-length).join('');
-    if (suffix === SECRET_SEQUENCE.slice(0, length)) {
-      matched = length;
-      break;
-    }
-  }
-  secret.progress = matched;
-
-  if (matched === SECRET_SEQUENCE.length) {
+  if (secret.progress >= SECRET_SEQUENCE.length) {
     secret.consumed = true;
     secret.triggering = true;
-    dom.secretHint.textContent = '7 · 7 已完成 · 彩蛋开启';
+    dom.secretHint.textContent = '两个 7 已完成 · 彩蛋开启';
     updateSecretUI();
-    clearSecretTimer();
     window.setTimeout(() => {
       resetSecretSequence();
       triggerEasterEgg();
@@ -4955,15 +4944,8 @@ function acceptSecretLetter(letter) {
     return;
   }
 
-  dom.secretHint.textContent = matched > 0
-    ? `已识别 ${letter} · 继续在空中书写`
-    : `没对上 · 重新书写 ${SECRET_SEQUENCE[0]}`;
+  dom.secretHint.textContent = '已识别第 1 个 7 · 再单独写一个 7';
   updateSecretUI();
-  if (matched > 0) {
-    scheduleSecretReset();
-  } else {
-    clearSecretTimer();
-  }
 }
 
 function updateSecretRecognition(landmarks, classification, timestamp) {
@@ -5257,7 +5239,7 @@ function updateAirWriting(landmarks, classification, timestamp) {
       if (air.active) cancelAirStroke(true);
       secret.hintVisible = !secret.consumed && secret.progress > 0;
       dom.secretHint.textContent = secret.progress > 0
-        ? `已识别 ${secret.progress} 个数字 · 继续书写`
+        ? `已独立识别 ${secret.progress} 个 7 · 继续书写`
         : SECRET_HINT_DEFAULT;
       updateSecretUI();
     }
