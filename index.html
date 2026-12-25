@@ -1254,7 +1254,7 @@ body.is-dragover .drop-hint { opacity: 1; visibility: visible; }
     </div>
     <div class="gesture-item" data-gesture="pinch">
       <svg class="gesture-icon" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><use href="#i-pinch"></use></svg>
-      <div class="gesture-copy"><b>捏合</b><small>放大照片</small></div>
+      <div class="gesture-copy"><b>捏合</b><small>打开选中卡片</small></div>
     </div>
   </div>
   <span class="dock-rule" aria-hidden="true"></span>
@@ -1377,6 +1377,7 @@ const app = {
   focusAmount: 0,
   hovered: null,
   handAim: null,
+  handAimSince: 0,
   mouseAim: null,
   dragging: false,
   lastInput: now(),
@@ -2845,6 +2846,69 @@ function createCardTexture(image, index, uploaded = false) {
   return { texture, title };
 }
 
+function makeSelectionTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 640;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const inset = 18;
+  const gold = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+  gold.addColorStop(0, '#fff4d6');
+  gold.addColorStop(0.28, '#e6c27a');
+  gold.addColorStop(0.55, '#a97c3d');
+  gold.addColorStop(0.78, '#ffe7ae');
+  gold.addColorStop(1, '#d3a65d');
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(255, 220, 142, .92)';
+  ctx.shadowBlur = 20;
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = 7;
+  roundedPath(ctx, inset, inset, canvas.width - inset * 2, canvas.height - inset * 2, 28);
+  ctx.stroke();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = 'rgba(255, 249, 228, .9)';
+  roundedPath(ctx, inset + 9, inset + 9, canvas.width - (inset + 9) * 2, canvas.height - (inset + 9) * 2, 21);
+  ctx.stroke();
+  ctx.restore();
+
+  const cornerLength = 62;
+  const cornerInset = 12;
+  ctx.strokeStyle = 'rgba(255, 244, 212, .95)';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'square';
+  const corners = [
+    [cornerInset, cornerInset, 1, 1],
+    [canvas.width - cornerInset, cornerInset, -1, 1],
+    [cornerInset, canvas.height - cornerInset, 1, -1],
+    [canvas.width - cornerInset, canvas.height - cornerInset, -1, -1]
+  ];
+  for (const [x, y, dx, dy] of corners) {
+    ctx.beginPath();
+    ctx.moveTo(x + dx * cornerLength, y);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x, y + dy * cornerLength);
+    ctx.stroke();
+  }
+
+  ctx.save();
+  ctx.translate(canvas.width * 0.5, 5);
+  ctx.fillStyle = 'rgba(255, 243, 208, .96)';
+  starPath(ctx, 0, 0, 13, 4.6, 5, -Math.PI / 2);
+  ctx.fill();
+  ctx.restore();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const selectionTexture = makeSelectionTexture();
+
 function createPhotoCard(index) {
   const placeholder = createCardTexture(null, index, false);
   const group = new THREE.Group();
@@ -2876,7 +2940,26 @@ function createPhotoCard(index) {
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.cardW, CONFIG.cardH), material);
   mesh.renderOrder = 5;
-  group.add(glow, mesh);
+
+  const selectionMaterial = new THREE.MeshBasicMaterial({
+    map: selectionTexture,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: true,
+    toneMapped: false,
+    side: THREE.DoubleSide
+  });
+  const selectionMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(CONFIG.cardW * 1.1, CONFIG.cardH * 1.07),
+    selectionMaterial
+  );
+  selectionMesh.position.z = 0.008;
+  selectionMesh.renderOrder = 6;
+  selectionMesh.visible = false;
+
+  group.add(glow, mesh, selectionMesh);
   scene.add(group);
 
   const count = CONFIG.photoCount;
@@ -2896,6 +2979,8 @@ function createPhotoCard(index) {
     mesh,
     glow,
     glowMaterial,
+    selectionMesh,
+    selectionMaterial,
     texture: placeholder.texture,
     title: placeholder.title,
     uploaded: false,
@@ -2927,7 +3012,7 @@ function updatePhotos(time, dt) {
     card.group.position.z += Math.sin(time * 0.2 + card.phase * 0.43) * floatAmount * 0.7;
 
     card.hover = damp(card.hover, card.hoverTarget, 9, dt);
-    const hoverScale = 1 + card.hover * 0.072;
+    const hoverScale = 1 + card.hover * 0.086;
     card.group.scale.setScalar(card.baseScale * hoverScale);
 
     card.group.quaternion.copy(camera.quaternion);
@@ -2936,14 +3021,18 @@ function updatePhotos(time, dt) {
     card.group.rotateZ(card.roll + Math.sin(time * 0.23 + card.phase) * 0.014 * local);
 
     const glowPulse = 0.5 + 0.5 * Math.sin(time * 0.75 + card.phase * 1.8);
-    card.glowMaterial.opacity = 0.09 + card.hover * 0.27 + glowPulse * 0.025;
+    card.glowMaterial.opacity = 0.09 + card.hover * 0.36 + glowPulse * 0.025;
     card.glow.scale.set(
-      CONFIG.cardW * (2.05 + card.hover * 0.24),
-      CONFIG.cardH * (1.62 + card.hover * 0.2),
+      CONFIG.cardW * (2.05 + card.hover * 0.34),
+      CONFIG.cardH * (1.62 + card.hover * 0.28),
       1
     );
 
     const hiddenForFocus = app.focused === card;
+    const selectionPulse = 0.64 + 0.36 * Math.sin(time * 4.8 + card.phase);
+    card.selectionMaterial.opacity = card.hover * (0.54 + selectionPulse * 0.28);
+    card.selectionMesh.visible = !hiddenForFocus && card.hover > 0.015;
+    card.selectionMesh.scale.setScalar(1 + card.hover * (0.018 + selectionPulse * 0.01));
     card.group.visible = !hiddenForFocus;
   }
 }
@@ -3035,6 +3124,7 @@ function openPhotoFocus(card) {
   card.hover = 0;
   card.group.visible = false;
   app.handAim = null;
+  app.handAimSince = 0;
   app.mouseAim = null;
   app.hovered = null;
   card.mesh.material.color.setRGB(1.06, 1.035, 0.97);
@@ -3355,14 +3445,19 @@ function pickPhotoFromHand() {
     const edgeX = (_cardEdge.x * 0.5 + 0.5) * window.innerWidth;
     const edgeY = (-_cardEdge.y * 0.5 + 0.5) * window.innerHeight;
     const screenRadius = Math.hypot(edgeX - screenX, edgeY - screenY);
-    const threshold = Math.max(84, screenRadius * 1.55);
+    const screenHeight = screenRadius * (CONFIG.cardH / CONFIG.cardW);
 
-    if (distance < threshold) {
-      const score = distance / threshold;
-      if (score < bestScore) {
-        bestScore = score;
-        bestCard = card;
-      }
+    /* 必须落在卡片矩形范围内才算选中，而不是只要靠近卡片就吸附。 */
+    const halfWidth = Math.max(20, screenRadius * 1.08) + 6;
+    const halfHeight = Math.max(28, screenHeight * 1.06) + 6;
+    const dx = Math.abs(cursorX - screenX);
+    const dy = Math.abs(cursorY - screenY);
+    if (dx > halfWidth || dy > halfHeight) continue;
+
+    const score = Math.hypot(dx / halfWidth, dy / halfHeight);
+    if (score < bestScore) {
+      bestScore = score;
+      bestCard = card;
     }
   }
   return bestCard;
@@ -3371,7 +3466,10 @@ function pickPhotoFromHand() {
 function updateAimAndCursor() {
   const handCard = pickPhotoFromHand();
   const mouseCard = pickPhotoAtPointer();
-  app.handAim = handCard;
+  if (handCard !== app.handAim) {
+    app.handAim = handCard;
+    app.handAimSince = handCard ? performance.now() : 0;
+  }
   app.mouseAim = mouseCard;
 
   const aim = app.focused ? null : (handCard || mouseCard);
@@ -3390,7 +3488,7 @@ function updateAimAndCursor() {
     && (hand.gesture === 'open' || hand.gesture === 'pinch' || hand.gesture === 'aim');
   dom.handCursor.classList.toggle('is-visible', showHandCursor);
   dom.handCursor.classList.toggle('is-locked', Boolean(showHandCursor && handCard));
-  dom.cursorLabel.textContent = handCard ? '已锁定 · 捏合放大' : '捏合 · 抓取照片';
+  dom.cursorLabel.textContent = handCard ? '已选中 · 捏合打开' : '移到卡片上选取';
   renderer.domElement.classList.toggle('is-pointing', Boolean(mouseCard && !app.focused));
 }
 
@@ -3846,8 +3944,11 @@ function processGestureTimeline(label, isPinch, timestamp) {
     hand.pinchFired = false;
   }
   if (hand.pinch && !hand.pinchFired && timestamp - hand.pinchSince > 40) {
-    hand.pinchFired = true;
-    handlePinchAction();
+    const aimReady = !app.handAim || timestamp - app.handAimSince > 120;
+    if (aimReady) {
+      hand.pinchFired = true;
+      handlePinchAction();
+    }
   }
   if (!isPinch) {
     hand.pinch = false;
