@@ -1322,6 +1322,17 @@ body.is-easter-egg .focus-hint {
     <path d="M25.8 5.6v6h-6"/>
     <circle cx="16" cy="16" r="2.3"/>
   </symbol>
+  <symbol id="i-twohands" viewBox="0 0 32 32">
+    <path d="M5.8 22.2V14a1.55 1.55 0 0 1 3.1 0v3.1"/>
+    <path d="M8.9 17.1v-4a1.5 1.5 0 0 1 3 0v4"/>
+    <path d="M11.9 17.1v-3a1.5 1.5 0 0 1 3 0v3"/>
+    <path d="M5.8 21.5c-.55-.9.5-1.9 1.45-1.35l1.65.95"/>
+    <path d="M26.2 22.2V14a1.55 1.55 0 0 0-3.1 0v3.1"/>
+    <path d="M23.1 17.1v-4a1.5 1.5 0 0 0-3 0v4"/>
+    <path d="M20.1 17.1v-3a1.5 1.5 0 0 0-3 0v3"/>
+    <path d="M26.2 21.5c.55-.9-.5-1.9-1.45-1.35l-1.65.95"/>
+    <path d="M13.2 8.3h5.6m-5.6 0 1.8-1.8m-1.8 1.8 1.8 1.8m3.8-1.8-1.8-1.8m1.8 1.8-1.8 1.8"/>
+  </symbol>
   <symbol id="i-pinch" viewBox="0 0 32 32">
     <path d="M16 19.4v-8.7a1.65 1.65 0 1 1 3.3 0v6.1"/>
     <path d="M19.3 16.2l2.4-3.3a1.65 1.65 0 1 1 2.7 1.9l-3.7 5.4c-1.4 2-3.4 2.8-5.8 2.2-1.8-.4-3-1.6-3.8-3.2l-1.5-3.1c-.6-1.2 1-2.4 2.1-1.5l2.3 1.9"/>
@@ -1445,9 +1456,9 @@ body.is-easter-egg .focus-hint {
       <svg class="gesture-icon" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><use href="#i-palm"></use></svg>
       <div class="gesture-copy"><b>张开五指</b><small>进入散开态</small></div>
     </div>
-    <div class="gesture-item" data-gesture="rotate">
-      <svg class="gesture-icon" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><use href="#i-rotate"></use></svg>
-      <div class="gesture-copy"><b>转动手掌</b><small>环绕视角</small></div>
+    <div class="gesture-item" data-gesture="twohands">
+      <svg class="gesture-icon" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><use href="#i-twohands"></use></svg>
+      <div class="gesture-copy"><b>双手拉开</b><small>控制展开程度</small></div>
     </div>
     <div class="gesture-item" data-gesture="pinch">
       <svg class="gesture-icon" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><use href="#i-pinch"></use></svg>
@@ -1607,6 +1618,14 @@ const hand = {
   trackerSince: now(),
   trackerFired: false,
   confidence: 0
+};
+
+const pair = {
+  active: false,
+  distance: 0,
+  smooth: 0,
+  expand: 0,
+  lastSeen: 0
 };
 
 const orbit = {
@@ -3547,6 +3566,11 @@ function updateUI() {
     english = 'MEMORY';
     description = '一段回忆被轻轻拾起，背景仍停驻在散开的星尘里。';
     stepIndex = 2;
+  } else if (pair.active) {
+    name = '双手';
+    english = 'TWO HANDS';
+    description = '双手拉开或合拢，控制圣诞树的展开程度。';
+    stepIndex = app.mode === 'scattered' ? 1 : 0;
   } else if (app.mode === 'closed') {
     name = '合拢';
     english = 'GATHERED';
@@ -3555,7 +3579,7 @@ function updateUI() {
   } else {
     name = '散开';
     english = 'SCATTERED';
-    description = '星尘与照片漂浮，转动手掌环绕凝视。';
+    description = '星尘与照片漂浮，移动手掌选择照片。';
     stepIndex = 1;
   }
 
@@ -3575,9 +3599,9 @@ function updateUI() {
     }
   }
 
-  setGestureActive('fist', !focused && app.mode === 'closed');
-  setGestureActive('palm', !focused && app.mode === 'scattered');
-  setGestureActive('rotate', !focused && app.mode === 'scattered' && hand.present && hand.gesture === 'open');
+  setGestureActive('fist', !focused && !pair.active && app.mode === 'closed');
+  setGestureActive('palm', !focused && !pair.active && app.mode === 'scattered');
+  setGestureActive('twohands', !focused && pair.active);
   setGestureActive('pinch', focused || (!focused && Boolean(app.hovered)));
 }
 
@@ -3670,7 +3694,8 @@ function pickPhotoFromHand() {
 }
 
 function updateAimAndCursor() {
-  const secretLock = air.pointing
+  const secretLock = pair.active
+    || air.pointing
     || air.active
     || secret.progress > 0
     || secret.triggering
@@ -3921,7 +3946,7 @@ const handDebug = {
   videoHeight: 0,
   modelReady: false
 };
-window.__NOEL_DEBUG = { hand, app, handDebug };
+window.__NOEL_DEBUG = { hand, pair, app, handDebug };
 
 /* 先把视频裁成与取景器一致的 4:3 画幅再送进 MediaPipe，
    可以避免宽画幅里手掌过小导致漏检。 */
@@ -3978,6 +4003,7 @@ function clearHandCanvas() {
 
 function resetHandTracking(offline = false) {
   const wasPresent = hand.present;
+  const wasPair = pair.active;
   hand.present = false;
   hand.gesture = 'none';
   hand.pinch = false;
@@ -3985,13 +4011,15 @@ function resetHandTracking(offline = false) {
   hand.rotAnchor = null;
   hand.trackerLabel = 'none';
   hand.trackerFired = false;
+  pair.active = false;
+  pair.expand = 0;
   app.handAim = null;
   dom.handCursor.classList.remove('is-visible', 'is-locked');
   dom.camPanel.classList.remove('has-hand');
   clearHandCanvas();
   dom.camConf.textContent = offline ? '—' : 'NO HAND';
   setGestureReadout(offline ? '手势离线 · 鼠标模式' : '寻找手掌…');
-  if (wasPresent) updateUI();
+  if (wasPresent || wasPair) updateUI();
 }
 
 function drawHandOverlay(landmarks, isPinch) {
@@ -4046,6 +4074,36 @@ function drawHandOverlay(landmarks, isPinch) {
     ctx.arc(x, y, 12, 0, TAU);
     ctx.stroke();
     ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+function drawSecondaryHand(landmarks) {
+  if (!landmarks) return;
+  const canvas = dom.handCanvas;
+  const ctx = canvas.getContext('2d');
+  const points = landmarks.map((landmark) => ({
+    x: landmark.x * canvas.width,
+    y: landmark.y * canvas.height
+  }));
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(156, 205, 178, .45)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2, 2.5]);
+  for (const [start, end] of HAND_CONNECTIONS) {
+    ctx.beginPath();
+    ctx.moveTo(points[start].x, points[start].y);
+    ctx.lineTo(points[end].x, points[end].y);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  for (let i = 0; i < points.length; i++) {
+    ctx.beginPath();
+    ctx.arc(points[i].x, points[i].y, FINGER_TIPS.has(i) ? 1.9 : 1, 0, TAU);
+    ctx.fillStyle = 'rgba(201, 229, 208, .62)';
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -4183,16 +4241,80 @@ function processGestureTimeline(label, isPinch, timestamp) {
   }
 }
 
+function handPalmCenterNormalized(landmarks) {
+  const indices = [0, 5, 9, 13, 17];
+  let x = 0;
+  let y = 0;
+  for (const index of indices) {
+    x += landmarks[index].x;
+    y += landmarks[index].y;
+  }
+  return {
+    x: 1 - x / indices.length,
+    y: y / indices.length
+  };
+}
+
+function updatePairControl(landmarksList, timestamp) {
+  const firstClassification = landmarksList.length >= 2 ? classifyHand(landmarksList[0]) : null;
+  const secondClassification = landmarksList.length >= 2 ? classifyHand(landmarksList[1]) : null;
+  const bothHandsOpen = Boolean(
+    firstClassification
+    && secondClassification
+    && firstClassification.extendedCount >= 2
+    && secondClassification.extendedCount >= 2
+    && !firstClassification.isPinch
+    && !secondClassification.isPinch
+  );
+  const canUsePair = landmarksList.length >= 2
+    && bothHandsOpen
+    && !app.focused
+    && !app.easterEggActive;
+  if (!canUsePair) {
+    if (pair.active) {
+      pair.active = false;
+      pair.expand = 0;
+      updateUI();
+    }
+    return false;
+  }
+
+  const first = handPalmCenterNormalized(landmarksList[0]);
+  const second = handPalmCenterNormalized(landmarksList[1]);
+  const separation = Math.hypot(first.x - second.x, first.y - second.y);
+  const wasActive = pair.active;
+  pair.distance = separation;
+  pair.smooth = wasActive ? lerp(pair.smooth, separation, 0.24) : separation;
+  pair.expand = smooth01(clamp((pair.smooth - 0.13) / 0.47, 0, 1));
+  pair.active = true;
+  pair.lastSeen = timestamp;
+  app.morphTarget = pair.expand;
+
+  const nextMode = pair.expand > 0.5 ? 'scattered' : 'closed';
+  if (wasActive === false) {
+    clearAirWriting();
+    resetSecretSequence();
+    app.mode = nextMode;
+    updateUI();
+    showToast('双手模式 · 拉开或合拢控制圣诞树');
+  } else if (nextMode !== app.mode) {
+    app.mode = nextMode;
+    updateUI();
+  }
+  return true;
+}
+
 function processHandLandmarks(landmarks, score) {
   const timestamp = now();
   const wasPresent = hand.present;
   const classification = classifyHand(landmarks);
   const label = classification.label;
-  const airWriting = !app.focused && !app.easterEggActive
+  const airWriting = !app.focused && !app.easterEggActive && !pair.active
     ? updateAirWriting(landmarks, classification, timestamp)
     : false;
   const secretActive = !app.focused && (
-    airWriting
+    pair.active
+    || airWriting
     || air.active
     || secret.progress > 0
     || secret.triggering
@@ -4244,12 +4366,14 @@ function processHandLandmarks(landmarks, score) {
 
   dom.camConf.textContent = `TRACK ${String(Math.round(score * 100)).padStart(2, '0')}`;
 
-  if (air.pointing || air.active) {
+  if (pair.active) {
+    setGestureReadout('双手 · 拉开或合拢');
+  } else if (air.pointing || air.active) {
     setGestureReadout('空中书写 · 画 Q → Y → L');
   } else if (!app.focused && (secret.progress > 0 || secret.triggering)) {
     setGestureReadout('隐藏咒语进行中 · Q → Y → L');
   } else if (label === 'open') {
-    setGestureReadout('张开 · 旋转视角');
+    setGestureReadout('张开 · 移动光标');
   } else if (label === 'fist') {
     setGestureReadout('握拳 · 收拢星光');
   } else if (label === 'pinch') {
@@ -4258,42 +4382,8 @@ function processHandLandmarks(landmarks, score) {
     setGestureReadout('手掌已识别 · 请张开五指');
   }
 
-  if (
-    label === 'open'
-    && app.mode === 'scattered'
-    && !app.focused
-    && !app.focusClosing
-    && !secretActive
-  ) {
-    if (!hand.rotAnchor) {
-      hand.rotAnchor = { x: hand.smooth.x, y: hand.smooth.y, roll };
-    } else {
-      const dx = hand.smooth.x - hand.rotAnchor.x;
-      const dy = hand.smooth.y - hand.rotAnchor.y;
-      const rollDelta = shortAngle(hand.rotAnchor.roll, roll);
-      let changed = false;
-
-      if (Math.abs(dx) > 0.0012) {
-        orbit.targetTheta -= dx * 3.7;
-        changed = true;
-      }
-      if (Math.abs(dy) > 0.0012) {
-        orbit.targetPhi = clamp(orbit.targetPhi + dy * 2.35, 0.71, 1.57);
-        changed = true;
-      }
-      if (Math.abs(rollDelta) > 0.012 && Math.abs(rollDelta) < 0.55) {
-        orbit.targetTheta += rollDelta * 0.62;
-        changed = true;
-      }
-      hand.rotAnchor = { x: hand.smooth.x, y: hand.smooth.y, roll };
-      if (changed) {
-        app.lastInput = timestamp;
-        hand.lastMove = timestamp;
-      }
-    }
-  } else {
-    hand.rotAnchor = null;
-  }
+  /* 单手只用于移动光标和选取卡片；镜头旋转交给鼠标拖拽。 */
+  hand.rotAnchor = null;
 
   dom.handCursor.style.transform = `translate3d(${Math.round(hand.smooth.x * window.innerWidth)}px, ${Math.round(hand.smooth.y * window.innerHeight)}px, 0)`;
   drawHandOverlay(landmarks, classification.isPinch);
@@ -4310,6 +4400,10 @@ function onHandResults(results) {
   const landmarksList = results.multiHandLandmarks || [];
   handDebug.handCount += landmarksList.length;
   if (!landmarksList.length) {
+    if (pair.active) {
+      pair.active = false;
+      updateUI();
+    }
     if (air.active) finishAirStroke(true);
     if (air.pointing) {
       air.pointing = false;
@@ -4341,7 +4435,12 @@ function onHandResults(results) {
   const score = results.multiHandedness && results.multiHandedness[0]
     ? results.multiHandedness[0].score || 0.9
     : 0.9;
+  const pairActive = updatePairControl(landmarksList, performance.now());
   processHandLandmarks(landmarksList[0], score);
+  if (pairActive && landmarksList[1]) {
+    drawSecondaryHand(landmarksList[1]);
+    dom.camConf.textContent = '2 HANDS';
+  }
 }
 
 function stopCamera() {
@@ -4417,7 +4516,7 @@ async function buildHandLandmarker(sources) {
       delegate: 'CPU'
     },
     runningMode: 'IMAGE',
-    numHands: 1,
+    numHands: 2,
     minHandDetectionConfidence: 0.45,
     minHandPresenceConfidence: 0.45,
     minTrackingConfidence: 0.5
