@@ -997,6 +997,18 @@ body.is-dragover .drop-hint { opacity: 1; visibility: visible; }
 .loader.is-error .loader-track { display: none; }
 .loader.is-error .loader-star { animation: none; opacity: .6; }
 
+.air-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .3s var(--ease);
+}
+.air-canvas.is-visible { opacity: 1; }
+
 /* =========================================================
    隐藏字母 / 粒子彩蛋
    ========================================================= */
@@ -1315,6 +1327,7 @@ body.is-easter-egg .focus-hint {
 </svg>
 
 <div id="stage" aria-hidden="true"></div>
+<canvas class="air-canvas" id="airCanvas" aria-hidden="true"></canvas>
 <div class="atmosphere" aria-hidden="true"></div>
 <div class="vignette" aria-hidden="true"></div>
 <div class="film-grain" aria-hidden="true"></div>
@@ -1386,7 +1399,7 @@ body.is-easter-egg .focus-hint {
     <span class="secret-slot" data-secret-index="1">Y</span>
     <span class="secret-slot" data-secret-index="2">L</span>
   </div>
-  <div class="secret-hint">依次比出字母 · 唤醒隐藏祝福</div>
+  <div class="secret-hint" id="secretHint">食指空中书写 Q · Y · L · 写完停顿一下</div>
 </div>
 
 <div class="egg-overlay" id="eggOverlay" aria-hidden="true">
@@ -1527,6 +1540,8 @@ const dom = {
   introHint: $('#introHint'),
   secretCode: $('#secretCode'),
   secretSlots: $$('.secret-slot'),
+  secretHint: $('#secretHint'),
+  airCanvas: $('#airCanvas'),
   eggOverlay: $('#eggOverlay'),
   eggCanvas: $('#eggCanvas'),
   eggClose: $('#eggClose'),
@@ -3291,6 +3306,7 @@ function openPhotoFocus(card) {
   if (app.mode !== 'scattered') {
     setMode('scattered', { silent: true });
   }
+  clearAirWriting();
   app.focused = card;
   app.focusClosing = false;
   app.focusAmount = Math.max(app.focusAmount, 0.001);
@@ -3638,7 +3654,11 @@ function pickPhotoFromHand() {
 }
 
 function updateAimAndCursor() {
-  const secretLock = secret.progress > 0 || secret.triggering || app.easterEggActive;
+  const secretLock = air.pointing
+    || air.active
+    || secret.progress > 0
+    || secret.triggering
+    || app.easterEggActive;
   const handCard = secretLock ? null : pickPhotoFromHand();
   const mouseCard = secretLock ? null : pickPhotoAtPointer();
   if (handCard !== app.handAim) {
@@ -4152,8 +4172,15 @@ function processHandLandmarks(landmarks, score) {
   const wasPresent = hand.present;
   const classification = classifyHand(landmarks);
   const label = classification.label;
-  const secretLetter = updateSecretRecognition(landmarks, classification, timestamp);
-  const secretActive = !app.focused && (Boolean(secretLetter) || secret.progress > 0 || secret.triggering);
+  const airWriting = !app.focused && !app.easterEggActive
+    ? updateAirWriting(landmarks, classification, timestamp)
+    : false;
+  const secretActive = !app.focused && (
+    airWriting
+    || air.active
+    || secret.progress > 0
+    || secret.triggering
+  );
 
   const palmIndices = [0, 5, 9, 13, 17];
   let rawX = 0;
@@ -4201,8 +4228,8 @@ function processHandLandmarks(landmarks, score) {
 
   dom.camConf.textContent = `TRACK ${String(Math.round(score * 100)).padStart(2, '0')}`;
 
-  if (secretLetter) {
-    setGestureReadout(`识别 ${secretLetter} · 继续拼出 QYL`);
+  if (air.pointing || air.active) {
+    setGestureReadout('空中书写 · 画 Q → Y → L');
   } else if (!app.focused && (secret.progress > 0 || secret.triggering)) {
     setGestureReadout('隐藏咒语进行中 · Q → Y → L');
   } else if (label === 'open') {
@@ -4267,6 +4294,14 @@ function onHandResults(results) {
   const landmarksList = results.multiHandLandmarks || [];
   handDebug.handCount += landmarksList.length;
   if (!landmarksList.length) {
+    if (air.active) finishAirStroke(true);
+    if (air.pointing) {
+      air.pointing = false;
+      if (secret.progress === 0) {
+        secret.hintVisible = false;
+        updateSecretUI();
+      }
+    }
     if (hand.present || hand.gesture !== 'none') {
       const previousGesture = hand.gesture;
       hand.present = false;
@@ -4595,6 +4630,7 @@ window.addEventListener('pagehide', () => {
    隐藏字母 Q → Y → L 与粒子彩蛋
    ========================================================= */
 const SECRET_SEQUENCE = 'QYL';
+const SECRET_HINT_DEFAULT = '食指空中书写 Q · Y · L · 写完停顿一下';
 const secret = {
   progress: 0,
   history: [],
@@ -4603,7 +4639,8 @@ const secret = {
   neutralSince: 0,
   lastAccepted: '',
   triggering: false,
-  hideTimer: 0
+  hideTimer: 0,
+  hintVisible: false
 };
 
 function detectSecretLetter(landmarks, classification) {
@@ -4646,7 +4683,7 @@ function detectSecretLetter(landmarks, classification) {
 }
 
 function updateSecretUI() {
-  const visible = secret.progress > 0;
+  const visible = secret.progress > 0 || secret.hintVisible;
   dom.secretCode.classList.toggle('is-visible', visible);
   dom.secretSlots.forEach((slot, index) => {
     slot.classList.toggle('is-filled', index < secret.progress);
@@ -4669,6 +4706,8 @@ function resetSecretSequence(hide = true) {
   secret.neutralSince = 0;
   secret.lastAccepted = '';
   secret.triggering = false;
+  secret.hintVisible = false;
+  dom.secretHint.textContent = SECRET_HINT_DEFAULT;
   if (hide) updateSecretUI();
 }
 
@@ -4676,12 +4715,13 @@ function scheduleSecretReset() {
   clearSecretTimer();
   secret.hideTimer = window.setTimeout(() => {
     resetSecretSequence(true);
-  }, 6200);
+  }, 9000);
 }
 
 function acceptSecretLetter(letter) {
   if (secret.triggering) return;
   hideIntroHint();
+  secret.hintVisible = true;
   secret.history.push(letter);
   if (secret.history.length > 6) secret.history.shift();
 
@@ -4697,6 +4737,7 @@ function acceptSecretLetter(letter) {
 
   if (matched === SECRET_SEQUENCE.length) {
     secret.triggering = true;
+    dom.secretHint.textContent = 'Q · Y · L 已完成 · 彩蛋开启';
     updateSecretUI();
     clearSecretTimer();
     window.setTimeout(() => {
@@ -4706,6 +4747,9 @@ function acceptSecretLetter(letter) {
     return;
   }
 
+  dom.secretHint.textContent = matched > 0
+    ? `已识别 ${letter} · 继续在空中书写`
+    : `没对上 · 重新书写 ${SECRET_SEQUENCE[0]}`;
   updateSecretUI();
   if (matched > 0) {
     scheduleSecretReset();
@@ -4742,6 +4786,382 @@ function updateSecretRecognition(landmarks, classification, timestamp) {
     acceptSecretLetter(letter);
   }
   return letter;
+}
+
+/* =========================================================
+   食指隔空手写 Q · Y · L
+   ========================================================= */
+function airDistance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function resampleAirStroke(points, count = 48) {
+  if (!points || points.length < 2) return [];
+  let totalLength = 0;
+  for (let i = 1; i < points.length; i++) {
+    totalLength += airDistance(points[i - 1], points[i]);
+  }
+  if (totalLength < 0.0001) return [];
+
+  const interval = totalLength / (count - 1);
+  const result = [{ x: points[0].x, y: points[0].y }];
+  let accumulated = 0;
+  let previous = points[0];
+  let target = interval;
+
+  for (let i = 1; i < points.length; i++) {
+    const current = points[i];
+    const segment = airDistance(previous, current);
+    if (segment < 0.0001) continue;
+    while (accumulated + segment >= target && result.length < count) {
+      const t = (target - accumulated) / segment;
+      result.push({
+        x: lerp(previous.x, current.x, t),
+        y: lerp(previous.y, current.y, t)
+      });
+      target += interval;
+    }
+    accumulated += segment;
+    previous = current;
+    if (result.length >= count) break;
+  }
+  while (result.length < count) {
+    result.push({ x: points[points.length - 1].x, y: points[points.length - 1].y });
+  }
+  return result;
+}
+
+function normalizeAirStroke(points, count = 48) {
+  const sampled = resampleAirStroke(points, count);
+  if (sampled.length < 2) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const point of sampled) {
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+  }
+  const scale = 1 / Math.max(0.0001, maxX - minX, maxY - minY);
+  const centerX = (minX + maxX) * 0.5;
+  const centerY = (minY + maxY) * 0.5;
+  return sampled.map((point) => ({
+    x: (point.x - centerX) * scale,
+    y: (point.y - centerY) * scale
+  }));
+}
+
+function rotateAirStroke(points, angle) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return points.map((point) => ({
+    x: point.x * cos - point.y * sin,
+    y: point.x * sin + point.y * cos
+  }));
+}
+
+function airPathDistance(a, b) {
+  let sum = 0;
+  const count = Math.min(a.length, b.length);
+  for (let i = 0; i < count; i++) {
+    sum += Math.hypot(a[i].x - b[i].x, a[i].y - b[i].y);
+  }
+  return sum / Math.max(1, count);
+}
+
+function createQTemplate(startAngle) {
+  const points = [];
+  for (let i = 0; i <= 44; i++) {
+    const angle = startAngle - (i / 44) * Math.PI * 1.72;
+    points.push([
+      0.47 + Math.cos(angle) * 0.255,
+      0.37 + Math.sin(angle) * 0.265
+    ]);
+  }
+  points.push([0.69, 0.52], [0.84, 0.94]);
+  return points;
+}
+
+const AIR_TEMPLATE_RAW = [
+  { letter: 'Q', points: createQTemplate(0) },
+  { letter: 'Q', points: createQTemplate(-Math.PI / 2) },
+  {
+    letter: 'Y',
+    points: [[0.18, 0.12], [0.5, 0.5], [0.82, 0.12], [0.5, 0.5], [0.51, 0.93]]
+  },
+  {
+    letter: 'Y',
+    points: [[0.18, 0.15], [0.5, 0.55], [0.82, 0.15], [0.55, 0.65], [0.55, 0.93]]
+  },
+  {
+    letter: 'Y',
+    points: [[0.28, 0.18], [0.3, 0.5], [0.45, 0.62], [0.65, 0.54], [0.68, 0.22], [0.54, 0.72], [0.54, 0.94]]
+  },
+  {
+    letter: 'L',
+    points: [[0.29, 0.1], [0.29, 0.86], [0.82, 0.86]]
+  },
+  {
+    letter: 'L',
+    points: [[0.5, 0.08], [0.5, 0.9]]
+  }
+];
+
+const AIR_TEMPLATES = AIR_TEMPLATE_RAW.map((template) => {
+  const normalized = normalizeAirStroke(
+    template.points.map(([x, y]) => ({ x, y })),
+    48
+  );
+  return { letter: template.letter, points: normalized };
+}).filter((template) => template.points);
+
+function classifyAirStroke(points) {
+  if (!points || points.length < 2) return { letter: null, score: Infinity };
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += airDistance(points[i - 1], points[i]);
+  if (total < 50) return { letter: null, score: Infinity };
+
+  const normalized = normalizeAirStroke(points, 48);
+  if (!normalized) return { letter: null, score: Infinity };
+  const reversed = [...normalized].reverse();
+  let best = { letter: null, score: Infinity };
+
+  for (const template of AIR_TEMPLATES) {
+    for (const candidate of [normalized, reversed]) {
+      for (let step = -2; step <= 2; step++) {
+        const rotated = rotateAirStroke(candidate, step * 0.075);
+        const score = Math.min(
+          airPathDistance(rotated, template.points),
+          airPathDistance([...rotated].reverse(), template.points)
+        );
+        if (score < best.score) best = { letter: template.letter, score };
+      }
+    }
+  }
+
+  if (best.score > 0.34) return { letter: null, score: best.score };
+  return best;
+}
+
+const air = {
+  pointing: false,
+  active: false,
+  points: [],
+  lastScreen: null,
+  lastMoveAt: 0,
+  cooldownUntil: 0,
+  lastEnd: null,
+  ghost: null,
+  ghostStart: 0,
+  width: 0,
+  height: 0,
+  dpr: 1,
+  context: null
+};
+air.context = dom.airCanvas.getContext('2d');
+
+function resizeAirCanvas() {
+  air.width = window.innerWidth;
+  air.height = window.innerHeight;
+  air.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  dom.airCanvas.width = Math.max(1, Math.round(air.width * air.dpr));
+  dom.airCanvas.height = Math.max(1, Math.round(air.height * air.dpr));
+  air.context.setTransform(air.dpr, 0, 0, air.dpr, 0, 0);
+}
+resizeAirCanvas();
+window.addEventListener('resize', resizeAirCanvas);
+
+function isAirPointing(classification) {
+  if (!classification || !classification.extendedFlags) return false;
+  const [index, middle, ring, pinky] = classification.extendedFlags;
+  return Boolean(index) && !middle && !ring && !pinky && !classification.isPinch;
+}
+
+function airTipPoint(landmarks) {
+  const tip = landmarks[8];
+  return {
+    x: (1 - tip.x) * window.innerWidth,
+    y: tip.y * window.innerHeight
+  };
+}
+
+function addAirPoint(point, timestamp) {
+  const last = air.lastScreen;
+  if (last && Math.hypot(point.x - last.x, point.y - last.y) < 2.2) return;
+  const points = air.points;
+  if (!points.length) {
+    points.push({ x: point.x, y: point.y, time: timestamp });
+  } else {
+    const previous = points[points.length - 1];
+    const distance = Math.hypot(point.x - previous.x, point.y - previous.y);
+    const steps = Math.min(6, Math.ceil(distance / 22));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      points.push({
+        x: lerp(previous.x, point.x, t),
+        y: lerp(previous.y, point.y, t),
+        time: timestamp
+      });
+    }
+    if (points.length > 380) points.splice(0, points.length - 380);
+  }
+  air.lastScreen = point;
+  air.lastMoveAt = timestamp;
+}
+
+function finishAirStroke(showFailure = true) {
+  if (!air.active) return;
+  const points = air.points;
+  air.active = false;
+  air.points = [];
+  air.lastScreen = null;
+  const endedAt = performance.now();
+  air.cooldownUntil = endedAt + 340;
+  if (points.length) air.lastEnd = { x: points[points.length - 1].x, y: points[points.length - 1].y };
+
+  if (points.length < 2) return;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += airDistance(points[i - 1], points[i]);
+  if (total < 70) {
+    if (showFailure) dom.secretHint.textContent = '写大一点 · 用食指在空中书写';
+    return;
+  }
+
+  air.ghost = points.slice();
+  air.ghostStart = endedAt;
+  const result = classifyAirStroke(points);
+  handDebug.airLetter = result.letter;
+  handDebug.airScore = Number.isFinite(result.score) ? Number(result.score.toFixed(3)) : null;
+  if (result.letter) {
+    acceptSecretLetter(result.letter);
+  } else {
+    if (showFailure) {
+      showToast('没认出这个字母 · 请再写大一点');
+      dom.secretHint.textContent = '没认出 · 重新书写';
+    }
+  }
+}
+
+function updateAirWriting(landmarks, classification, timestamp) {
+  const pointing = isAirPointing(classification);
+  const tip = airTipPoint(landmarks);
+  if (!pointing) {
+    if (air.pointing) {
+      air.pointing = false;
+      secret.hintVisible = secret.progress > 0;
+      if (air.active) finishAirStroke(true);
+      dom.secretHint.textContent = secret.progress > 0
+        ? `已识别 ${secret.progress} 个字母 · 继续书写`
+        : SECRET_HINT_DEFAULT;
+      updateSecretUI();
+    }
+    return false;
+  }
+
+  air.pointing = true;
+  secret.hintVisible = true;
+  hideIntroHint();
+  updateSecretUI();
+  handDebug.airPointing = true;
+
+  if (!air.active) {
+    if (timestamp < air.cooldownUntil) return true;
+    if (air.lastEnd && Math.hypot(tip.x - air.lastEnd.x, tip.y - air.lastEnd.y) < 26) return true;
+    air.active = true;
+    air.points = [{ x: tip.x, y: tip.y, time: timestamp }];
+    air.lastScreen = tip;
+    air.lastMoveAt = timestamp;
+    return true;
+  }
+
+  addAirPoint(tip, timestamp);
+  return true;
+}
+
+function updateAirWritingTimeout(timestamp) {
+  if (!air.active) return;
+  if (timestamp - air.lastMoveAt > 650) {
+    finishAirStroke(true);
+  }
+}
+
+function drawAirCanvas(time) {
+  const context = air.context;
+  const width = air.width;
+  const height = air.height;
+  context.setTransform(air.dpr, 0, 0, air.dpr, 0, 0);
+  context.clearRect(0, 0, width, height);
+
+  const ghostAge = air.ghost ? time - air.ghostStart : Infinity;
+  const hasTrail = air.active && air.points.length > 1;
+  const hasGhost = air.ghost && ghostAge < 850;
+  const isVisible = air.pointing || hasTrail || hasGhost;
+  dom.airCanvas.classList.toggle('is-visible', isVisible);
+  if (!isVisible) return;
+
+  context.globalCompositeOperation = 'lighter';
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+
+  function tracePoints(points, alpha) {
+    if (points.length < 2) return;
+    context.beginPath();
+    context.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length - 1; i++) {
+      const mx = (points[i].x + points[i + 1].x) * 0.5;
+      const my = (points[i].y + points[i + 1].y) * 0.5;
+      context.quadraticCurveTo(points[i].x, points[i].y, mx, my);
+    }
+    const last = points[points.length - 1];
+    context.lineTo(last.x, last.y);
+    context.globalAlpha = alpha;
+    context.strokeStyle = 'rgba(255, 228, 165, .15)';
+    context.lineWidth = 16;
+    context.stroke();
+    context.strokeStyle = 'rgba(235, 190, 106, .5)';
+    context.lineWidth = 5;
+    context.stroke();
+    context.strokeStyle = 'rgba(255, 246, 218, .95)';
+    context.lineWidth = 1.7;
+    context.stroke();
+  }
+
+  if (hasGhost) {
+    tracePoints(air.ghost, clamp(1 - ghostAge / 850, 0, 1) * 0.5);
+  }
+  if (hasTrail) {
+    tracePoints(air.points, 0.96);
+    const last = air.points[air.points.length - 1];
+    const glow = context.createRadialGradient(last.x, last.y, 0, last.x, last.y, 28);
+    glow.addColorStop(0, 'rgba(255, 248, 221, .8)');
+    glow.addColorStop(0.3, 'rgba(238, 197, 118, .25)');
+    glow.addColorStop(1, 'rgba(238, 197, 118, 0)');
+    context.globalAlpha = 1;
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(last.x, last.y, 28, 0, TAU);
+    context.fill();
+  }
+
+  context.globalAlpha = 1;
+  context.globalCompositeOperation = 'source-over';
+}
+
+function clearAirWriting() {
+  air.pointing = false;
+  air.active = false;
+  air.points = [];
+  air.lastScreen = null;
+  air.lastEnd = null;
+  air.ghost = null;
+  secret.hintVisible = false;
+  const context = air.context;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, dom.airCanvas.width, dom.airCanvas.height);
+  dom.airCanvas.classList.remove('is-visible');
+  updateSecretUI();
 }
 
 const egg = {
@@ -5058,6 +5478,7 @@ function animateEasterEgg(timestamp) {
 function triggerEasterEgg() {
   if (app.easterEggActive) return;
   if (app.focused) closePhotoFocus(true);
+  clearAirWriting();
   resetSecretSequence();
 
   app.easterEggActive = true;
@@ -5111,6 +5532,25 @@ window.addEventListener('resize', () => {
 window.__NOEL_DEBUG.triggerEasterEgg = triggerEasterEgg;
 window.__NOEL_DEBUG.acceptSecretLetter = acceptSecretLetter;
 window.__NOEL_DEBUG.secret = secret;
+window.__NOEL_DEBUG.air = air;
+window.__NOEL_DEBUG.classifyAirStroke = classifyAirStroke;
+window.__NOEL_DEBUG.airTemplatesRaw = AIR_TEMPLATE_RAW;
+window.__NOEL_DEBUG.writeLetter = (letter) => {
+  const template = AIR_TEMPLATE_RAW.find((entry) => entry.letter === letter);
+  if (!template) return null;
+  const scale = 320;
+  const offsetX = window.innerWidth * 0.5;
+  const offsetY = window.innerHeight * 0.48;
+  air.active = true;
+  air.pointing = true;
+  air.points = template.points.map(([x, y], index) => ({
+    x: offsetX + (x - 0.5) * scale + (Math.random() - 0.5) * 8,
+    y: offsetY + (y - 0.5) * scale + (Math.random() - 0.5) * 8,
+    time: performance.now() + index
+  }));
+  finishAirStroke(true);
+  return { letter, score: handDebug.airScore };
+};
 
 /* =========================================================
    主循环与入场
@@ -5177,6 +5617,10 @@ function animate() {
   }
 
   updateAimAndCursor();
+
+  const frameNow = performance.now();
+  updateAirWritingTimeout(frameNow);
+  drawAirCanvas(frameNow);
 
   treeParticles.material.uniforms.uTime.value = time;
   treeParticles.material.uniforms.uMorph.value = clamp(app.morph, 0, 1);
