@@ -998,6 +998,157 @@ body.is-dragover .drop-hint { opacity: 1; visibility: visible; }
 .loader.is-error .loader-star { animation: none; opacity: .6; }
 
 /* =========================================================
+   隐藏字母 / 粒子彩蛋
+   ========================================================= */
+.secret-code {
+  position: fixed;
+  left: 50%;
+  top: clamp(88px, 11vh, 116px);
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  transform: translate(-50%, -6px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .45s var(--ease), transform .45s var(--ease), visibility .45s;
+}
+.secret-code.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.secret-kicker {
+  font-size: 6.5px;
+  letter-spacing: .32em;
+  color: var(--faint);
+}
+.secret-slots { display: flex; gap: 7px; }
+.secret-slot {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 36px;
+  border: 1px solid rgba(230, 198, 132, .13);
+  border-radius: 7px;
+  background: rgba(4, 13, 9, .42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-family: var(--serif);
+  font-size: 19px;
+  color: rgba(230, 198, 132, .24);
+  transition: color .35s var(--ease), border-color .35s var(--ease), box-shadow .35s var(--ease), background .35s var(--ease);
+}
+.secret-slot.is-filled {
+  color: var(--gold-bright);
+  border-color: rgba(230, 198, 132, .58);
+  background: rgba(230, 198, 132, .085);
+  box-shadow: 0 0 18px rgba(230, 198, 132, .12), inset 0 0 12px rgba(230, 198, 132, .06);
+  text-shadow: 0 0 14px rgba(255, 232, 180, .4);
+}
+.secret-hint {
+  font-size: 6.5px;
+  letter-spacing: .12em;
+  color: rgba(232, 237, 226, .3);
+}
+.egg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 47%, rgba(22, 52, 36, .32), transparent 42%),
+    radial-gradient(ellipse at 50% 50%, rgba(3, 10, 6, .84) 0%, rgba(1, 4, 3, .97) 72%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 1.05s var(--ease), visibility 1.05s;
+  cursor: pointer;
+}
+.egg-overlay.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.egg-overlay.is-fading { opacity: 0; }
+.egg-aura {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(94vmin, 940px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(225, 187, 106, .18) 0%, rgba(154, 118, 53, .07) 35%, transparent 64%);
+  filter: blur(24px);
+  animation: eggAura 5.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes eggAura {
+  0%, 100% { opacity: .7; transform: translate(-50%, -50%) scale(.94) rotate(-2deg); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.04) rotate(2deg); }
+}
+#eggCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.egg-caption {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(26px, 6vh, 58px);
+  transform: translateX(-50%);
+  font-size: 7px;
+  letter-spacing: .34em;
+  color: rgba(235, 219, 182, .52);
+  opacity: 0;
+  animation: eggCaptionIn 1.4s var(--ease) 1s forwards;
+  pointer-events: none;
+  white-space: nowrap;
+}
+@keyframes eggCaptionIn { to { opacity: 1; } }
+.egg-close {
+  position: absolute;
+  top: clamp(20px, 3.4vw, 40px);
+  right: clamp(20px, 3.4vw, 40px);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgba(4, 13, 9, .48);
+  color: var(--gold);
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .3s var(--ease), border-color .3s var(--ease), color .3s var(--ease);
+}
+.egg-close:hover {
+  color: var(--gold-bright);
+  border-color: var(--line-strong);
+  background: rgba(230, 198, 132, .1);
+}
+body.is-easter-egg .hand-cursor { opacity: 0 !important; }
+body.is-easter-egg .secret-code { opacity: 0; visibility: hidden; }
+body.is-easter-egg .topbar,
+body.is-easter-egg .state-hud,
+body.is-easter-egg .cam-panel,
+body.is-easter-egg .dock,
+body.is-easter-egg .toast,
+body.is-easter-egg .focus-close,
+body.is-easter-egg .focus-hint {
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* =========================================================
    入场动画
    ========================================================= */
 @keyframes fadeDown {
@@ -1228,6 +1379,23 @@ body.is-dragover .drop-hint { opacity: 1; visibility: visible; }
   <span></span>抬起手掌，让星光散开<span></span>
 </div>
 
+<div class="secret-code" id="secretCode" aria-live="polite">
+  <div class="secret-kicker">HIDDEN SPELL</div>
+  <div class="secret-slots">
+    <span class="secret-slot" data-secret-index="0">Q</span>
+    <span class="secret-slot" data-secret-index="1">Y</span>
+    <span class="secret-slot" data-secret-index="2">L</span>
+  </div>
+  <div class="secret-hint">依次比出字母 · 唤醒隐藏祝福</div>
+</div>
+
+<div class="egg-overlay" id="eggOverlay" aria-hidden="true">
+  <div class="egg-aura"></div>
+  <canvas id="eggCanvas"></canvas>
+  <div class="egg-caption">A SECRET WRITTEN IN STARLIGHT</div>
+  <button class="egg-close" id="eggClose" type="button" aria-label="关闭彩蛋">×</button>
+</div>
+
 <div class="hand-cursor" id="handCursor" aria-hidden="true">
   <div class="cursor-ring"></div>
   <div class="cursor-ring cursor-ring-inner"></div>
@@ -1357,6 +1525,11 @@ const dom = {
   handCursor: $('#handCursor'),
   cursorLabel: $('#cursorLabel'),
   introHint: $('#introHint'),
+  secretCode: $('#secretCode'),
+  secretSlots: $$('.secret-slot'),
+  eggOverlay: $('#eggOverlay'),
+  eggCanvas: $('#eggCanvas'),
+  eggClose: $('#eggClose'),
   closeFocus: $('#closeFocus'),
   focusHint: $('#focusHint'),
   photoInput: $('#photoInput'),
@@ -1383,6 +1556,7 @@ const app = {
   lastInput: now(),
   introDone: false,
   cameraActive: false,
+  easterEggActive: false,
   firstFrame: false
 };
 
@@ -3464,15 +3638,16 @@ function pickPhotoFromHand() {
 }
 
 function updateAimAndCursor() {
-  const handCard = pickPhotoFromHand();
-  const mouseCard = pickPhotoAtPointer();
+  const secretLock = secret.progress > 0 || secret.triggering || app.easterEggActive;
+  const handCard = secretLock ? null : pickPhotoFromHand();
+  const mouseCard = secretLock ? null : pickPhotoAtPointer();
   if (handCard !== app.handAim) {
     app.handAim = handCard;
     app.handAimSince = handCard ? performance.now() : 0;
   }
   app.mouseAim = mouseCard;
 
-  const aim = app.focused ? null : (handCard || mouseCard);
+  const aim = (app.focused || secretLock) ? null : (handCard || mouseCard);
   if (aim !== app.hovered) {
     if (app.hovered) app.hovered.hoverTarget = 0;
     app.hovered = aim;
@@ -3484,6 +3659,7 @@ function updateAimAndCursor() {
   }
 
   const showHandCursor = !app.focused
+    && !secretLock
     && hand.present
     && (hand.gesture === 'open' || hand.gesture === 'pinch' || hand.gesture === 'aim');
   dom.handCursor.classList.toggle('is-visible', showHandCursor);
@@ -3616,6 +3792,13 @@ dom.closeFocus.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (event) => {
+  if (app.easterEggActive) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeEasterEgg();
+    }
+    return;
+  }
   if (event.key === 'Escape') {
     if (app.focused) {
       event.preventDefault();
@@ -3625,6 +3808,11 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.target instanceof HTMLInputElement) return;
   const key = event.key.toLowerCase();
+  if (event.shiftKey && key === 'e') {
+    event.preventDefault();
+    triggerEasterEgg();
+    return;
+  }
   if (key === '1') {
     setMode('closed');
     hideIntroHint();
@@ -3833,6 +4021,7 @@ function classifyHand(landmarks) {
   const tips = [8, 12, 16, 20];
   const pips = [6, 10, 14, 18];
   const mcps = [5, 9, 13, 17];
+  const extendedFlags = [];
   let extendedCount = 0;
 
   for (let i = 0; i < tips.length; i++) {
@@ -3856,6 +4045,7 @@ function classifyHand(landmarks) {
 
     const isExtended = tipDistance > pipDistance * 1.08
       || (cosine > 0.38 && tipDistance > pipDistance * 0.9);
+    extendedFlags.push(isExtended);
     if (isExtended) extendedCount++;
   }
 
@@ -3883,6 +4073,7 @@ function classifyHand(landmarks) {
     isFist,
     pinchRatio,
     extendedCount,
+    extendedFlags,
     palmSize
   };
 }
@@ -3961,6 +4152,8 @@ function processHandLandmarks(landmarks, score) {
   const wasPresent = hand.present;
   const classification = classifyHand(landmarks);
   const label = classification.label;
+  const secretLetter = updateSecretRecognition(landmarks, classification, timestamp);
+  const secretActive = !app.focused && (Boolean(secretLetter) || secret.progress > 0 || secret.triggering);
 
   const palmIndices = [0, 5, 9, 13, 17];
   let rawX = 0;
@@ -4008,7 +4201,11 @@ function processHandLandmarks(landmarks, score) {
 
   dom.camConf.textContent = `TRACK ${String(Math.round(score * 100)).padStart(2, '0')}`;
 
-  if (label === 'open') {
+  if (secretLetter) {
+    setGestureReadout(`识别 ${secretLetter} · 继续拼出 QYL`);
+  } else if (!app.focused && (secret.progress > 0 || secret.triggering)) {
+    setGestureReadout('隐藏咒语进行中 · Q → Y → L');
+  } else if (label === 'open') {
     setGestureReadout('张开 · 旋转视角');
   } else if (label === 'fist') {
     setGestureReadout('握拳 · 收拢星光');
@@ -4023,6 +4220,7 @@ function processHandLandmarks(landmarks, score) {
     && app.mode === 'scattered'
     && !app.focused
     && !app.focusClosing
+    && !secretActive
   ) {
     if (!hand.rotAnchor) {
       hand.rotAnchor = { x: hand.smooth.x, y: hand.smooth.y, roll };
@@ -4056,7 +4254,12 @@ function processHandLandmarks(landmarks, score) {
 
   dom.handCursor.style.transform = `translate3d(${Math.round(hand.smooth.x * window.innerWidth)}px, ${Math.round(hand.smooth.y * window.innerHeight)}px, 0)`;
   drawHandOverlay(landmarks, classification.isPinch);
-  processGestureTimeline(label, classification.isPinch, timestamp);
+  if (secretActive) {
+    hand.pinch = false;
+    hand.pinchFired = false;
+  } else {
+    processGestureTimeline(label, classification.isPinch, timestamp);
+  }
 }
 
 function onHandResults(results) {
@@ -4306,6 +4509,10 @@ function startDetectionLoop(token) {
       detectionFrame = 0;
       return;
     }
+    if (app.easterEggActive) {
+      detectionFrame = requestAnimationFrame(loop);
+      return;
+    }
 
     const video = dom.camVideo;
     const nowMs = performance.now();
@@ -4385,6 +4592,527 @@ window.addEventListener('pagehide', () => {
 });
 
 /* =========================================================
+   隐藏字母 Q → Y → L 与粒子彩蛋
+   ========================================================= */
+const SECRET_SEQUENCE = 'QYL';
+const secret = {
+  progress: 0,
+  history: [],
+  candidate: null,
+  candidateSince: 0,
+  neutralSince: 0,
+  lastAccepted: '',
+  triggering: false,
+  hideTimer: 0
+};
+
+function detectSecretLetter(landmarks, classification) {
+  if (!classification || !classification.extendedFlags) return null;
+  const wrist = landmarks[0];
+  const palmSize = Math.max(0.001, landmarkDistance(wrist, landmarks[9]));
+  const thumbMcp = landmarks[2];
+  const thumbTip = landmarks[4];
+  const indexMcp = landmarks[5];
+  const indexTip = landmarks[8];
+  const thumbToIndexBase = landmarkDistance(thumbTip, indexMcp) / palmSize;
+  const thumbLength = landmarkDistance(thumbTip, thumbMcp) / palmSize;
+  const thumbExtended = thumbToIndexBase > 0.5 && thumbLength > 0.43;
+
+  const [indexExtended, middleExtended, ringExtended, pinkyExtended] = classification.extendedFlags;
+  const otherFingersCurled = !middleExtended && !ringExtended;
+  const indexOnly = indexExtended && otherFingersCurled && !pinkyExtended;
+
+  const indexX = indexTip.x - indexMcp.x;
+  const indexY = indexTip.y - indexMcp.y;
+  const thumbX = thumbTip.x - thumbMcp.x;
+  const thumbY = thumbTip.y - thumbMcp.y;
+  const indexLength = Math.hypot(indexX, indexY) || 0.0001;
+  const thumbVectorLength = Math.hypot(thumbX, thumbY) || 0.0001;
+  const thumbIndexCosine = (indexX * thumbX + indexY * thumbY) / (indexLength * thumbVectorLength);
+
+  const isY = thumbExtended && pinkyExtended && !indexExtended && !middleExtended && !ringExtended;
+  const isL = thumbExtended
+    && indexOnly
+    && indexY < -0.012
+    && thumbIndexCosine < 0.8;
+  const isQ = thumbExtended
+    && indexOnly
+    && indexY > 0.012;
+
+  if (isY) return 'Y';
+  if (isL) return 'L';
+  if (isQ) return 'Q';
+  return null;
+}
+
+function updateSecretUI() {
+  const visible = secret.progress > 0;
+  dom.secretCode.classList.toggle('is-visible', visible);
+  dom.secretSlots.forEach((slot, index) => {
+    slot.classList.toggle('is-filled', index < secret.progress);
+  });
+}
+
+function clearSecretTimer() {
+  if (secret.hideTimer) {
+    window.clearTimeout(secret.hideTimer);
+    secret.hideTimer = 0;
+  }
+}
+
+function resetSecretSequence(hide = true) {
+  clearSecretTimer();
+  secret.progress = 0;
+  secret.history.length = 0;
+  secret.candidate = null;
+  secret.candidateSince = 0;
+  secret.neutralSince = 0;
+  secret.lastAccepted = '';
+  secret.triggering = false;
+  if (hide) updateSecretUI();
+}
+
+function scheduleSecretReset() {
+  clearSecretTimer();
+  secret.hideTimer = window.setTimeout(() => {
+    resetSecretSequence(true);
+  }, 6200);
+}
+
+function acceptSecretLetter(letter) {
+  if (secret.triggering) return;
+  hideIntroHint();
+  secret.history.push(letter);
+  if (secret.history.length > 6) secret.history.shift();
+
+  let matched = 0;
+  for (let length = Math.min(SECRET_SEQUENCE.length, secret.history.length); length >= 1; length--) {
+    const suffix = secret.history.slice(-length).join('');
+    if (suffix === SECRET_SEQUENCE.slice(0, length)) {
+      matched = length;
+      break;
+    }
+  }
+  secret.progress = matched;
+
+  if (matched === SECRET_SEQUENCE.length) {
+    secret.triggering = true;
+    updateSecretUI();
+    clearSecretTimer();
+    window.setTimeout(() => {
+      resetSecretSequence();
+      triggerEasterEgg();
+    }, 260);
+    return;
+  }
+
+  updateSecretUI();
+  if (matched > 0) {
+    scheduleSecretReset();
+  } else {
+    clearSecretTimer();
+  }
+}
+
+function updateSecretRecognition(landmarks, classification, timestamp) {
+  if (app.focused || app.easterEggActive || secret.triggering) return null;
+  const letter = detectSecretLetter(landmarks, classification);
+
+  if (letter !== secret.candidate) {
+    secret.candidate = letter;
+    secret.candidateSince = timestamp;
+  }
+
+  if (!letter) {
+    if (!secret.neutralSince) secret.neutralSince = timestamp;
+    if (timestamp - secret.neutralSince > 650) secret.lastAccepted = '';
+    handDebug.secretLetter = null;
+    return null;
+  }
+
+  secret.neutralSince = 0;
+  handDebug.secretLetter = letter;
+  handDebug.secretProgress = secret.progress;
+
+  if (
+    timestamp - secret.candidateSince > 420
+    && letter !== secret.lastAccepted
+  ) {
+    secret.lastAccepted = letter;
+    acceptSecretLetter(letter);
+  }
+  return letter;
+}
+
+const egg = {
+  active: false,
+  start: 0,
+  raf: 0,
+  width: 0,
+  height: 0,
+  dpr: 1,
+  context: null,
+  maskCanvas: null,
+  tintCanvas: null,
+  particles: [],
+  sparkles: [],
+  bursts: [],
+  originX: 0,
+  originY: 0,
+  fading: false
+};
+egg.context = dom.eggCanvas.getContext('2d');
+
+function makeEggGlowSprite() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const context = canvas.getContext('2d');
+  const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(255,245,216,1)');
+  gradient.addColorStop(0.18, 'rgba(255,228,167,.78)');
+  gradient.addColorStop(0.5, 'rgba(239,194,112,.22)');
+  gradient.addColorStop(1, 'rgba(239,194,112,0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 64, 64);
+  return canvas;
+}
+const eggGlowSprite = makeEggGlowSprite();
+
+function fitEggFont(context, text, fontFamily, baseSize, maxWidth) {
+  let size = baseSize;
+  while (size > 18) {
+    context.font = `italic ${size}px ${fontFamily}`;
+    if (context.measureText(text).width <= maxWidth) break;
+    size *= 0.94;
+  }
+  return size;
+}
+
+function buildEggParticles(originX, originY) {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  egg.width = width;
+  egg.height = height;
+  egg.dpr = dpr;
+  egg.originX = originX;
+  egg.originY = originY;
+  egg.fading = false;
+
+  const canvas = dom.eggCanvas;
+  canvas.width = Math.max(1, Math.round(width * dpr));
+  canvas.height = Math.max(1, Math.round(height * dpr));
+  const context = egg.context;
+  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  context.clearRect(0, 0, width, height);
+
+  const maskWidth = Math.min(1600, Math.max(640, Math.round(width * 0.9)));
+  const maskHeight = Math.max(420, Math.round(maskWidth * (height / width)));
+  const mask = document.createElement('canvas');
+  mask.width = maskWidth;
+  mask.height = maskHeight;
+  const maskContext = mask.getContext('2d', { willReadFrequently: true });
+  maskContext.clearRect(0, 0, maskWidth, maskHeight);
+  maskContext.textAlign = 'center';
+  maskContext.textBaseline = 'middle';
+  maskContext.fillStyle = '#fff';
+  maskContext.strokeStyle = '#fff';
+  maskContext.lineCap = 'round';
+  maskContext.lineJoin = 'round';
+
+  const scriptFont = '"Brush Script MT", "Segoe Script", "Lucida Calligraphy", "Snell Roundhand", "Great Vibes", cursive';
+  const portrait = height > width * 1.12;
+  const titleBase = portrait ? maskWidth * 0.104 : Math.min(maskWidth * 0.078, 128);
+  const nameBase = portrait ? maskWidth * 0.235 : Math.min(maskWidth * 0.152, 232);
+  const titleSize = fitEggFont(maskContext, 'Merry Christmas', scriptFont, titleBase, maskWidth * 0.82);
+  const nameSize = fitEggFont(maskContext, 'QYL', scriptFont, nameBase, maskWidth * 0.62);
+
+  const titleY = maskHeight * 0.39;
+  const nameY = maskHeight * (portrait ? 0.545 : 0.56);
+
+  maskContext.font = `italic ${titleSize}px ${scriptFont}`;
+  maskContext.fillText('Merry Christmas', maskWidth * 0.5, titleY);
+
+  maskContext.save();
+  maskContext.shadowColor = 'rgba(255,255,255,.85)';
+  maskContext.shadowBlur = 16;
+  maskContext.font = `italic ${nameSize}px ${scriptFont}`;
+  const nameText = 'QYL';
+  const nameChars = Array.from(nameText);
+  const nameGap = nameSize * 0.11;
+  const nameWidths = nameChars.map((char) => maskContext.measureText(char).width);
+  const nameTotal = nameWidths.reduce((sum, value) => sum + value, 0) + nameGap * (nameChars.length - 1);
+  let nameCursor = maskWidth * 0.5 - nameTotal * 0.5;
+  maskContext.textAlign = 'left';
+  for (let i = 0; i < nameChars.length; i++) {
+    maskContext.fillText(nameChars[i], nameCursor, nameY);
+    nameCursor += nameWidths[i] + nameGap;
+  }
+  maskContext.textAlign = 'center';
+  maskContext.restore();
+
+  maskContext.save();
+  maskContext.lineWidth = Math.max(2, maskWidth * 0.0024);
+  maskContext.beginPath();
+  maskContext.moveTo(maskWidth * 0.19, nameY + nameSize * 0.62);
+  maskContext.bezierCurveTo(
+    maskWidth * 0.34, nameY + nameSize * 0.82,
+    maskWidth * 0.68, nameY + nameSize * 0.82,
+    maskWidth * 0.81, nameY + nameSize * 0.6
+  );
+  maskContext.stroke();
+  maskContext.lineWidth = Math.max(1.5, maskWidth * 0.0018);
+  maskContext.beginPath();
+  maskContext.moveTo(maskWidth * 0.28, titleY - titleSize * 0.8);
+  maskContext.bezierCurveTo(
+    maskWidth * 0.42, titleY - titleSize * 1.03,
+    maskWidth * 0.6, titleY - titleSize * 0.62,
+    maskWidth * 0.72, titleY - titleSize * 0.85
+  );
+  maskContext.stroke();
+  maskContext.restore();
+
+  maskContext.fillStyle = '#fff';
+  starPath(maskContext, maskWidth * 0.5, titleY - titleSize * 1.08, maskWidth * 0.026, maskWidth * 0.011, 5, -Math.PI / 2);
+  maskContext.fill();
+  starPath(maskContext, maskWidth * 0.19, nameY + nameSize * 0.62, maskWidth * 0.012, maskWidth * 0.005, 5, -Math.PI / 2);
+  maskContext.fill();
+
+  const tint = document.createElement('canvas');
+  tint.width = maskWidth;
+  tint.height = maskHeight;
+  const tintContext = tint.getContext('2d');
+  tintContext.drawImage(mask, 0, 0);
+  tintContext.globalCompositeOperation = 'source-in';
+  const tintGradient = tintContext.createLinearGradient(0, 0, maskWidth, maskHeight);
+  tintGradient.addColorStop(0, '#fff0c1');
+  tintGradient.addColorStop(0.28, '#e5be76');
+  tintGradient.addColorStop(0.58, '#f6dda0');
+  tintGradient.addColorStop(0.82, '#b43a43');
+  tintGradient.addColorStop(1, '#e7c47f');
+  tintContext.fillStyle = tintGradient;
+  tintContext.fillRect(0, 0, maskWidth, maskHeight);
+
+  egg.maskCanvas = mask;
+  egg.tintCanvas = tint;
+
+  const imageData = maskContext.getImageData(0, 0, maskWidth, maskHeight).data;
+  const points = [];
+  for (let y = 0; y < maskHeight; y += 2) {
+    for (let x = 0; x < maskWidth; x += 2) {
+      const alpha = imageData[(y * maskWidth + x) * 4 + 3];
+      if (alpha > 110) points.push(x, y);
+    }
+  }
+
+  const maxParticles = isCoarse ? 1500 : 3100;
+  const ratio = Math.min(1, maxParticles / Math.max(1, points.length / 2));
+  const palette = [
+    { color: 'rgba(255,235,186,1)', glow: true },
+    { color: 'rgba(231,191,112,1)', glow: false },
+    { color: 'rgba(255,248,226,.96)', glow: true },
+    { color: 'rgba(245,211,142,1)', glow: false },
+    { color: 'rgba(184,54,64,.92)', glow: false }
+  ];
+  const particles = [];
+  for (let i = 0; i < points.length; i += 2) {
+    if (Math.random() > ratio) continue;
+    const mx = points[i];
+    const my = points[i + 1];
+    const targetX = (mx / maskWidth) * width;
+    const targetY = (my / maskHeight) * height;
+    const angle = Math.random() * TAU;
+    const radius = lerp(40, Math.min(width, height) * 0.56, Math.sqrt(Math.random()));
+    const paletteEntry = Math.random() < 0.08
+      ? palette[4]
+      : palette[Math.floor(Math.random() * 4)];
+    particles.push({
+      sx: originX + Math.cos(angle) * radius,
+      sy: originY + Math.sin(angle) * radius,
+      tx: targetX,
+      ty: targetY,
+      size: isCoarse ? lerp(0.7, 1.7, Math.random()) : lerp(0.75, 2.15, Math.random()),
+      delay: 0.18 + (targetX / width) * 0.72 + Math.random() * 0.3,
+      phase: Math.random() * TAU,
+      twinkle: lerp(1.8, 5.2, Math.random()),
+      color: paletteEntry.color,
+      glow: paletteEntry.glow && Math.random() < 0.42
+    });
+  }
+  egg.particles = particles;
+
+  const sparkles = [];
+  const sparkleCount = isCoarse ? 90 : 170;
+  for (let i = 0; i < sparkleCount; i++) {
+    sparkles.push({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      size: lerp(0.5, 1.8, Math.random()),
+      phase: Math.random() * TAU,
+      speed: lerp(0.5, 1.6, Math.random()),
+      color: Math.random() < 0.2 ? 'rgba(185,58,68,.7)' : 'rgba(255,231,177,.85)'
+    });
+  }
+  egg.sparkles = sparkles;
+
+  const bursts = [];
+  for (let i = 0; i < 78; i++) {
+    bursts.push({
+      angle: Math.random() * TAU,
+      speed: lerp(50, 430, Math.random()),
+      size: lerp(0.6, 2.1, Math.random()),
+      delay: Math.random() * 0.18,
+      phase: Math.random() * TAU
+    });
+  }
+  egg.bursts = bursts;
+}
+
+function animateEasterEgg(timestamp) {
+  if (!egg.active) return;
+  const time = (timestamp - egg.start) / 1000;
+  const width = egg.width;
+  const height = egg.height;
+  const context = egg.context;
+
+  context.setTransform(egg.dpr, 0, 0, egg.dpr, 0, 0);
+  context.clearRect(0, 0, width, height);
+  context.globalCompositeOperation = 'lighter';
+
+  const underlayAlpha = smooth01(clamp((time - 0.35) / 1.5, 0, 1)) * 0.12;
+  if (underlayAlpha > 0 && egg.tintCanvas) {
+    context.globalAlpha = underlayAlpha;
+    context.drawImage(egg.tintCanvas, 0, 0, width, height);
+  }
+
+  for (const particle of egg.particles) {
+    const local = clamp((time - particle.delay) / 1.45, 0, 1);
+    const eased = 1 - Math.pow(1 - local, 4);
+    const drift = 1 - eased;
+    const wobbleX = Math.sin(time * 0.8 + particle.phase) * drift * 10;
+    const wobbleY = Math.cos(time * 0.66 + particle.phase * 1.5) * drift * 8;
+    const x = lerp(particle.sx, particle.tx, eased) + wobbleX;
+    const y = lerp(particle.sy, particle.ty, eased) + wobbleY;
+    const postMotion = eased > 0.96
+      ? Math.sin(time * 1.5 + particle.phase) * 0.55
+      : 0;
+    const twinkle = 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(time * particle.twinkle + particle.phase), 1.4);
+    const alpha = local * twinkle;
+    if (alpha <= 0.01) continue;
+
+    context.globalAlpha = alpha;
+    context.fillStyle = particle.color;
+    context.fillRect(
+      x + Math.sin(time * 0.9 + particle.phase) * postMotion,
+      y + Math.cos(time * 0.8 + particle.phase) * postMotion,
+      particle.size,
+      particle.size
+    );
+    if (particle.glow) {
+      context.globalAlpha = alpha * 0.32;
+      context.drawImage(
+        eggGlowSprite,
+        x - particle.size * 2.3,
+        y - particle.size * 2.3,
+        particle.size * 5.6,
+        particle.size * 5.6
+      );
+    }
+  }
+
+  if (time < 2.4) {
+    const burstFade = smooth01(clamp(1 - (time - 1.4) / 1, 0, 1));
+    for (const particle of egg.bursts) {
+      const localTime = Math.max(0, time - particle.delay);
+      const distance = particle.speed * localTime;
+      const x = egg.originX + Math.cos(particle.angle) * distance;
+      const y = egg.originY + Math.sin(particle.angle) * distance;
+      context.globalAlpha = burstFade * clamp(1 - distance / (Math.max(width, height) * 0.55), 0, 1) * 0.85;
+      context.fillStyle = 'rgba(255,228,164,1)';
+      context.fillRect(x, y, particle.size, particle.size);
+    }
+  }
+
+  for (const sparkle of egg.sparkles) {
+    const alpha = 0.1 + 0.42 * Math.pow(0.5 + 0.5 * Math.sin(time * sparkle.speed + sparkle.phase), 2);
+    context.globalAlpha = alpha;
+    context.fillStyle = sparkle.color;
+    context.fillRect(sparkle.x, sparkle.y, sparkle.size, sparkle.size);
+  }
+
+  context.globalAlpha = 1;
+  context.globalCompositeOperation = 'source-over';
+
+  if (time > 8.2 && !egg.fading) {
+    egg.fading = true;
+    dom.eggOverlay.classList.add('is-fading');
+  }
+  if (time > 9.6) {
+    closeEasterEgg();
+    return;
+  }
+  egg.raf = requestAnimationFrame(animateEasterEgg);
+}
+
+function triggerEasterEgg() {
+  if (app.easterEggActive) return;
+  if (app.focused) closePhotoFocus(true);
+  resetSecretSequence();
+
+  app.easterEggActive = true;
+  app.lastInput = now();
+  egg.active = true;
+  egg.fading = false;
+  if (egg.raf) cancelAnimationFrame(egg.raf);
+
+  const originX = hand.present ? hand.smooth.x * window.innerWidth : window.innerWidth * 0.5;
+  const originY = hand.present ? hand.smooth.y * window.innerHeight : window.innerHeight * 0.48;
+
+  dom.eggOverlay.classList.remove('is-fading');
+  dom.eggOverlay.classList.add('is-visible');
+  dom.eggOverlay.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('is-easter-egg');
+  dom.handCursor.classList.remove('is-visible', 'is-locked');
+
+  buildEggParticles(originX, originY);
+  egg.start = performance.now();
+  egg.raf = requestAnimationFrame(animateEasterEgg);
+}
+
+function closeEasterEgg() {
+  if (!app.easterEggActive) return;
+  app.easterEggActive = false;
+  egg.active = false;
+  if (egg.raf) {
+    cancelAnimationFrame(egg.raf);
+    egg.raf = 0;
+  }
+  dom.eggOverlay.classList.remove('is-visible', 'is-fading');
+  dom.eggOverlay.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('is-easter-egg');
+  const context = dom.eggCanvas.getContext('2d');
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, dom.eggCanvas.width, dom.eggCanvas.height);
+  if (cameraActive) resetHandTracking(false);
+}
+
+dom.eggClose.addEventListener('click', (event) => {
+  event.stopPropagation();
+  closeEasterEgg();
+});
+dom.eggOverlay.addEventListener('click', () => {
+  closeEasterEgg();
+});
+window.addEventListener('resize', () => {
+  if (app.easterEggActive) closeEasterEgg();
+});
+
+window.__NOEL_DEBUG.triggerEasterEgg = triggerEasterEgg;
+window.__NOEL_DEBUG.acceptSecretLetter = acceptSecretLetter;
+window.__NOEL_DEBUG.secret = secret;
+
+/* =========================================================
    主循环与入场
    ========================================================= */
 const clock = new THREE.Clock();
@@ -4433,6 +5161,7 @@ function beginExperience() {
 
 function animate() {
   requestAnimationFrame(animate);
+  if (app.easterEggActive) return;
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
 
