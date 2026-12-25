@@ -1420,13 +1420,12 @@ body.is-easter-egg .focus-hint {
 </div>
 
 <div class="secret-code" id="secretCode" aria-live="polite">
-  <div class="secret-kicker">HIDDEN SPELL</div>
+  <div class="secret-kicker">HIDDEN NUMBER</div>
   <div class="secret-slots">
-    <span class="secret-slot" data-secret-index="0">Q</span>
-    <span class="secret-slot" data-secret-index="1">Y</span>
-    <span class="secret-slot" data-secret-index="2">L</span>
+    <span class="secret-slot" data-secret-index="0">7</span>
+    <span class="secret-slot" data-secret-index="1">7</span>
   </div>
-  <div class="secret-hint" id="secretHint">食指空中书写 Q · Y · L · 写完停顿一下</div>
+  <div class="secret-hint" id="secretHint">食指空中书写 7 · 7 · 写完停顿一下</div>
 </div>
 
 <div class="egg-overlay" id="eggOverlay" aria-hidden="true">
@@ -4416,9 +4415,9 @@ function processHandLandmarks(landmarks, score) {
   dom.camConf.textContent = `TRACK ${String(Math.round(score * 100)).padStart(2, '0')}`;
 
   if (air.pointing || air.active) {
-    setGestureReadout('空中书写 · 画 Q → Y → L');
+    setGestureReadout('空中书写 · 画 7 · 7');
   } else if (!app.focused && (secret.progress > 0 || secret.triggering)) {
-    setGestureReadout('隐藏咒语进行中 · Q → Y → L');
+    setGestureReadout('隐藏数字进行中 · 7 · 7');
   } else if (label === 'open') {
     setGestureReadout('张开 · 移动光标');
   } else if (label === 'fist') {
@@ -4452,9 +4451,10 @@ function onHandResults(results) {
       lookHand.ready = false;
       updateUI();
     }
-    if (air.active) finishAirStroke(true);
+    if (air.active) cancelAirStroke(true);
     if (air.pointing) {
       air.pointing = false;
+      air.lastPointingAt = 0;
       if (secret.progress === 0) {
         secret.hintVisible = false;
         updateSecretUI();
@@ -4833,10 +4833,10 @@ window.addEventListener('pagehide', () => {
 });
 
 /* =========================================================
-   隐藏字母 Q → Y → L 与粒子彩蛋
+   隐藏数字 7 · 7 与粒子彩蛋
    ========================================================= */
-const SECRET_SEQUENCE = 'QYL';
-const SECRET_HINT_DEFAULT = '食指空中书写 Q · Y · L · 写完停顿一下';
+const SECRET_SEQUENCE = '77';
+const SECRET_HINT_DEFAULT = '食指空中书写 7 · 7 · 写完停顿一下';
 const secret = {
   progress: 0,
   history: [],
@@ -4846,7 +4846,8 @@ const secret = {
   lastAccepted: '',
   triggering: false,
   hideTimer: 0,
-  hintVisible: false
+  hintVisible: false,
+  consumed: false
 };
 
 function detectSecretLetter(landmarks, classification) {
@@ -4889,7 +4890,7 @@ function detectSecretLetter(landmarks, classification) {
 }
 
 function updateSecretUI() {
-  const visible = secret.progress > 0 || secret.hintVisible;
+  const visible = !secret.consumed && (secret.progress > 0 || secret.hintVisible);
   dom.secretCode.classList.toggle('is-visible', visible);
   dom.secretSlots.forEach((slot, index) => {
     slot.classList.toggle('is-filled', index < secret.progress);
@@ -4925,7 +4926,7 @@ function scheduleSecretReset() {
 }
 
 function acceptSecretLetter(letter) {
-  if (secret.triggering) return;
+  if (secret.triggering || secret.consumed) return;
   hideIntroHint();
   secret.hintVisible = true;
   secret.history.push(letter);
@@ -4942,8 +4943,9 @@ function acceptSecretLetter(letter) {
   secret.progress = matched;
 
   if (matched === SECRET_SEQUENCE.length) {
+    secret.consumed = true;
     secret.triggering = true;
-    dom.secretHint.textContent = 'Q · Y · L 已完成 · 彩蛋开启';
+    dom.secretHint.textContent = '7 · 7 已完成 · 彩蛋开启';
     updateSecretUI();
     clearSecretTimer();
     window.setTimeout(() => {
@@ -5077,41 +5079,22 @@ function airPathDistance(a, b) {
   return sum / Math.max(1, count);
 }
 
-function createQTemplate(startAngle) {
-  const points = [];
-  for (let i = 0; i <= 44; i++) {
-    const angle = startAngle - (i / 44) * Math.PI * 1.72;
-    points.push([
-      0.47 + Math.cos(angle) * 0.255,
-      0.37 + Math.sin(angle) * 0.265
-    ]);
-  }
-  points.push([0.69, 0.52], [0.84, 0.94]);
-  return points;
-}
-
 const AIR_TEMPLATE_RAW = [
-  { letter: 'Q', points: createQTemplate(0) },
-  { letter: 'Q', points: createQTemplate(-Math.PI / 2) },
   {
-    letter: 'Y',
-    points: [[0.18, 0.12], [0.5, 0.5], [0.82, 0.12], [0.5, 0.5], [0.51, 0.93]]
+    letter: '7',
+    points: [[0.12, 0.16], [0.86, 0.16], [0.36, 0.9]]
   },
   {
-    letter: 'Y',
-    points: [[0.18, 0.15], [0.5, 0.55], [0.82, 0.15], [0.55, 0.65], [0.55, 0.93]]
+    letter: '7',
+    points: [[0.2, 0.11], [0.8, 0.11], [0.63, 0.43], [0.37, 0.9]]
   },
   {
-    letter: 'Y',
-    points: [[0.28, 0.18], [0.3, 0.5], [0.45, 0.62], [0.65, 0.54], [0.68, 0.22], [0.54, 0.72], [0.54, 0.94]]
+    letter: '7',
+    points: [[0.16, 0.22], [0.84, 0.14], [0.33, 0.88]]
   },
   {
-    letter: 'L',
-    points: [[0.29, 0.1], [0.29, 0.86], [0.82, 0.86]]
-  },
-  {
-    letter: 'L',
-    points: [[0.5, 0.08], [0.5, 0.9]]
+    letter: '7',
+    points: [[0.25, 0.1], [0.76, 0.1], [0.67, 0.36], [0.3, 0.86]]
   }
 ];
 
@@ -5157,6 +5140,7 @@ const air = {
   points: [],
   lastScreen: null,
   lastMoveAt: 0,
+  lastPointingAt: 0,
   cooldownUntil: 0,
   lastEnd: null,
   ghost: null,
@@ -5217,6 +5201,18 @@ function addAirPoint(point, timestamp) {
   air.lastMoveAt = timestamp;
 }
 
+function cancelAirStroke(keepGhost = true) {
+  if (!air.active) return;
+  if (keepGhost && air.points.length > 1) {
+    air.ghost = air.points.slice();
+    air.ghostStart = performance.now();
+  }
+  air.active = false;
+  air.points = [];
+  air.lastScreen = null;
+  air.cooldownUntil = performance.now() + 320;
+}
+
 function finishAirStroke(showFailure = true) {
   if (!air.active) return;
   const points = air.points;
@@ -5237,6 +5233,7 @@ function finishAirStroke(showFailure = true) {
 
   air.ghost = points.slice();
   air.ghostStart = endedAt;
+  if (secret.consumed) return;
   const result = classifyAirStroke(points);
   handDebug.airLetter = result.letter;
   handDebug.airScore = Number.isFinite(result.score) ? Number(result.score.toFixed(3)) : null;
@@ -5244,8 +5241,8 @@ function finishAirStroke(showFailure = true) {
     acceptSecretLetter(result.letter);
   } else {
     if (showFailure) {
-      showToast('没认出这个字母 · 请再写大一点');
-      dom.secretHint.textContent = '没认出 · 重新书写';
+      showToast('没认出这个数字 · 请再写大一点');
+      dom.secretHint.textContent = '没认出 · 重新书写 7';
     }
   }
 }
@@ -5256,10 +5253,11 @@ function updateAirWriting(landmarks, classification, timestamp) {
   if (!pointing) {
     if (air.pointing) {
       air.pointing = false;
-      secret.hintVisible = secret.progress > 0;
-      if (air.active) finishAirStroke(true);
+      air.lastPointingAt = 0;
+      if (air.active) cancelAirStroke(true);
+      secret.hintVisible = !secret.consumed && secret.progress > 0;
       dom.secretHint.textContent = secret.progress > 0
-        ? `已识别 ${secret.progress} 个字母 · 继续书写`
+        ? `已识别 ${secret.progress} 个数字 · 继续书写`
         : SECRET_HINT_DEFAULT;
       updateSecretUI();
     }
@@ -5267,7 +5265,8 @@ function updateAirWriting(landmarks, classification, timestamp) {
   }
 
   air.pointing = true;
-  secret.hintVisible = true;
+  air.lastPointingAt = timestamp;
+  secret.hintVisible = !secret.consumed;
   hideIntroHint();
   updateSecretUI();
   handDebug.airPointing = true;
@@ -5288,6 +5287,14 @@ function updateAirWriting(landmarks, classification, timestamp) {
 
 function updateAirWritingTimeout(timestamp) {
   if (!air.active) return;
+  if (secret.consumed) {
+    cancelAirStroke(false);
+    return;
+  }
+  if (timestamp - air.lastPointingAt > 220) {
+    cancelAirStroke(true);
+    return;
+  }
   if (timestamp - air.lastMoveAt > 650) {
     finishAirStroke(true);
   }
