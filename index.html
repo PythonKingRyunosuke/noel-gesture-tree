@@ -1293,10 +1293,6 @@ body.is-easter-egg .focus-hint {
   .state-hud { display: none; }
   .toast { bottom: calc(var(--dock-bottom) + 88px); }
 }
-@media (pointer: coarse) {
-  .film-grain { animation: none; opacity: .03; }
-  .dock, .cam-panel { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-}
 @media (prefers-reduced-motion: reduce) {
   .film-grain, .cam-scanline, .brand-seal::after, .loader-star { animation: none !important; }
   .brand, .top-meta, .state-hud, .cam-panel, .dock { animation-duration: .01ms !important; animation-delay: 0ms !important; }
@@ -1521,7 +1517,8 @@ const lerp = THREE.MathUtils.lerp;
 const damp = THREE.MathUtils.damp;
 const TAU = Math.PI * 2;
 const now = () => performance.now();
-const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+/* 所有平台统一使用桌面画质与粒子密度；移动端布局仍保持响应式。 */
+const isCoarse = false;
 const smooth01 = (x) => {
   const t = clamp(x, 0, 1);
   return t * t * (3 - 2 * t);
