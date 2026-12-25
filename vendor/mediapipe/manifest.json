@@ -1,1 +1,1 @@
-{"ready":false,"note":"GitHub Actions replaces this file with ready=true after vendoring MediaPipe assets."}
+{"ready":true,"localBundle":false,"localWasm":false,"localModel":true,"note":"Hand model is same-origin; JS bundle and WASM use MediaPipe Tasks Vision 1.5.0 from the official CDN."}

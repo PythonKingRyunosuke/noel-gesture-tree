@@ -72,10 +72,9 @@ https://pythonkingryunosuke.github.io/noel-gesture-tree/
 
 首页会自动检测 `vendor/mediapipe/manifest.json`：
 
-- 标记为 `ready: true` 时，手势资源从站点同域加载。
-- 未就绪时，自动回退到官方 CDN，因此页面仍然可用，但首次加载手势模型会稍慢。
-
-如需完全同域加载手势资源，请在有 `workflow` 权限的 GitHub 账号下，将 `scripts/` 中的资源下载步骤接入 Actions，或在部署前执行 `scripts/fetch-mediapipe.sh`。
+- 手部模型 `hand_landmarker.task` 跟随仓库同域加载，避免 Google 存储网络不稳定导致模型一直卡在加载中。
+- Tasks Vision 1.5.0 的 JS 与 WASM 运行时从官方 CDN 加载；执行 `scripts/fetch-mediapipe.sh` 后也可以改为全部同域加载。
+- 为避免部分浏览器中 MediaPipe 与 Three.js 的 WebGL 上下文冲突，页面会先初始化手势模型，再创建 3D 场景。
 
 手机通过 GitHub Pages 的 HTTPS 地址访问即可调用摄像头。
 

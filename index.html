@@ -1112,6 +1112,10 @@ body.is-dragover .drop-hint { opacity: 1; visibility: visible; }
   .state-hud { display: none; }
   .toast { bottom: calc(var(--dock-bottom) + 88px); }
 }
+@media (pointer: coarse) {
+  .film-grain { animation: none; opacity: .03; }
+  .dock, .cam-panel { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+}
 @media (prefers-reduced-motion: reduce) {
   .film-grain, .cam-scanline, .brand-seal::after, .loader-star { animation: none !important; }
   .brand, .top-meta, .state-hud, .cam-panel, .dock { animation-duration: .01ms !important; animation-delay: 0ms !important; }
@@ -1323,7 +1327,7 @@ const shortAngle = (a, b) => {
 
 const CONFIG = {
   tree: { bottom: -3.42, top: 5.82, radius: 3.02 },
-  photoCount: 14,
+  photoCount: isCoarse ? 11 : 14,
   cardW: 1.32,
   cardH: 1.65,
   focusDistance: 5.25,
@@ -1416,6 +1420,36 @@ function failScene(message) {
   dom.loaderError.textContent = message;
 }
 
+/* MediaPipe 必须先于 Three.js 的 WebGL 上下文初始化，
+   否则在部分浏览器中模型图会一直停在加载阶段。 */
+let preloadedHandLandmarker = null;
+let handPreloadError = null;
+{
+  dom.loaderCopy.textContent = '正在点亮手势视觉…';
+  const preloadPromise = createHandLandmarker();
+  let preloadTimer = 0;
+  try {
+    preloadedHandLandmarker = await Promise.race([
+      preloadPromise,
+      new Promise((_, reject) => {
+        preloadTimer = window.setTimeout(
+          () => reject(new Error('HAND_MODEL_TIMEOUT')),
+          42000
+        );
+      })
+    ]);
+  } catch (error) {
+    handPreloadError = error;
+    console.warn('[NOËL] 手势模型预加载失败', error);
+    preloadPromise.then((lateModel) => {
+      try { lateModel.close(); } catch (closeError) { /* 忽略 */ }
+    }).catch(() => {});
+  } finally {
+    window.clearTimeout(preloadTimer);
+  }
+  dom.loaderCopy.textContent = '正在编织星光与记忆';
+}
+
 /* =========================================================
    渲染器 / 场景 / 相机
    ========================================================= */
@@ -1432,7 +1466,7 @@ try {
   throw error;
 }
 
-const pixelRatioCap = isCoarse ? 1.5 : 1.8;
+const pixelRatioCap = isCoarse ? 1.05 : 1.35;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1573,7 +1607,7 @@ scene.add(backdropHalo);
 
 /* 悬浮星尘背景 */
 function buildStarField() {
-  const count = 680;
+  const count = isCoarse ? 380 : 620;
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
   const palette = [
@@ -1623,14 +1657,24 @@ const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(scene, camera);
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  isCoarse ? 0.56 : 0.62,
-  0.46,
+  isCoarse ? 0.46 : 0.6,
+  0.44,
   0.8
 );
 const outputPass = new OutputPass();
 composer.addPass(renderPass);
 composer.addPass(bloomPass);
 composer.addPass(outputPass);
+
+/* 辉光在半分辨率下合成，画质损失很小，但移动端开销显著降低。 */
+function updateBloomResolution() {
+  const scale = isCoarse ? 0.36 : 0.52;
+  bloomPass.setSize(
+    Math.max(2, Math.round(window.innerWidth * scale)),
+    Math.max(2, Math.round(window.innerHeight * scale))
+  );
+}
+updateBloomResolution();
 
 /* =========================================================
    相机轨道
@@ -1672,6 +1716,7 @@ function onResize() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
   renderer.setSize(width, height);
   composer.setSize(width, height);
+  updateBloomResolution();
   if (typeof updateFocusLayout === 'function') updateFocusLayout();
 }
 window.addEventListener('resize', onResize);
@@ -2077,7 +2122,7 @@ function updateClusters(time) {
    GLSL 粒子圣诞树
    ========================================================= */
 function buildTreeParticles() {
-  const count = isCoarse ? 1850 : 2700;
+  const count = isCoarse ? 1250 : 2300;
   const positions = new Float32Array(count * 3);
   const scatter = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
@@ -2361,7 +2406,7 @@ addFloorRing(10.2, 0.03);
 
 /* 飘雪 / 空气微尘 */
 function buildSnow() {
-  const count = isCoarse ? 340 : 620;
+  const count = isCoarse ? 220 : 460;
   const positions = new Float32Array(count * 3);
   const speeds = new Float32Array(count);
   const sizes = new Float32Array(count);
@@ -3560,9 +3605,10 @@ window.__NOEL_DEBUG = { hand, app, handDebug };
 /* 先把视频裁成与取景器一致的 4:3 画幅再送进 MediaPipe，
    可以避免宽画幅里手掌过小导致漏检。 */
 const handInputCanvas = document.createElement('canvas');
-handInputCanvas.width = 512;
-handInputCanvas.height = 384;
+handInputCanvas.width = isCoarse ? 320 : 384;
+handInputCanvas.height = isCoarse ? 240 : 288;
 const handInputContext = handInputCanvas.getContext('2d', { alpha: false });
+let lastDetectAt = 0;
 
 function landmarkDistance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -3950,15 +3996,6 @@ function stopCamera() {
     detectionFrame = 0;
   }
   lastVideoTime = -1;
-  handDebug.modelReady = false;
-  if (handLandmarker) {
-    try {
-      handLandmarker.close();
-    } catch (error) {
-      /* 忽略关闭异常 */
-    }
-    handLandmarker = null;
-  }
   if (mediaStream) {
     for (const track of mediaStream.getTracks()) track.stop();
     mediaStream = null;
@@ -3972,30 +4009,47 @@ function stopCamera() {
   resetHandTracking(true);
 }
 
+function disposeHandLandmarker() {
+  if (handLandmarker) {
+    try { handLandmarker.close(); } catch (error) { /* 忽略 */ }
+    handLandmarker = null;
+  }
+  if (preloadedHandLandmarker) {
+    try { preloadedHandLandmarker.close(); } catch (error) { /* 忽略 */ }
+    preloadedHandLandmarker = null;
+  }
+  handDebug.modelReady = false;
+}
+
 async function resolveMediaPipeSources() {
   const localBase = new URL('./vendor/mediapipe/', window.location.href).href;
+  const remoteSources = {
+    isLocal: false,
+    bundle: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs',
+    wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm',
+    model: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+  };
   try {
     const manifestResponse = await fetch(new URL('manifest.json', localBase), { cache: 'no-store' });
     if (manifestResponse.ok) {
       const manifest = await manifestResponse.json();
       if (manifest && manifest.ready === true) {
+        /* 也兼容只写 { "ready": true } 的完整本地资源清单。 */
+        const useLocalBundle = manifest.localBundle !== false;
+        const useLocalWasm = manifest.localWasm !== false;
+        const useLocalModel = manifest.localModel !== false;
         return {
-          isLocal: true,
-          bundle: new URL('vision_bundle.js', localBase).href,
-          wasm: new URL('wasm', localBase).href,
-          model: new URL('hand_landmarker.task', localBase).href
+          isLocal: useLocalBundle || useLocalWasm || useLocalModel,
+          bundle: useLocalBundle ? new URL('vision_bundle.js', localBase).href : remoteSources.bundle,
+          wasm: useLocalWasm ? new URL('wasm', localBase).href : remoteSources.wasm,
+          model: useLocalModel ? new URL('hand_landmarker.task', localBase).href : remoteSources.model
         };
       }
     }
   } catch (error) {
     /* 本地资源不存在时使用官方 CDN */
   }
-  return {
-    isLocal: false,
-    bundle: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
-    wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
-    model: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
-  };
+  return remoteSources;
 }
 
 async function buildHandLandmarker(sources) {
@@ -4006,7 +4060,7 @@ async function buildHandLandmarker(sources) {
       modelAssetPath: sources.model,
       delegate: 'CPU'
     },
-    runningMode: 'VIDEO',
+    runningMode: 'IMAGE',
     numHands: 1,
     minHandDetectionConfidence: 0.45,
     minHandPresenceConfidence: 0.45,
@@ -4021,13 +4075,17 @@ async function createHandLandmarker() {
   } catch (error) {
     if (!sources.isLocal) throw error;
     console.warn('[NOËL] 本地手势资源不可用，回退到官方 CDN', error);
-    return buildHandLandmarker({
-      isLocal: false,
-      bundle: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
-      wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
-      model: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
-    });
+    return buildHandLandmarker(await resolveMediaPipeSourcesForceRemote());
   }
+}
+
+async function resolveMediaPipeSourcesForceRemote() {
+  return {
+    isLocal: false,
+    bundle: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs',
+    wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm',
+    model: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+  };
 }
 
 async function initCamera() {
@@ -4036,6 +4094,25 @@ async function initCamera() {
   const token = ++cameraGeneration;
 
   stopCamera();
+
+  if (!handLandmarker && preloadedHandLandmarker) {
+    handLandmarker = preloadedHandLandmarker;
+    preloadedHandLandmarker = null;
+    handDebug.modelReady = true;
+  }
+
+  if (!handLandmarker) {
+    cameraStarting = false;
+    setCameraPanelState(
+      'error',
+      handPreloadError && handPreloadError.message === 'HAND_MODEL_TIMEOUT'
+        ? '手势模型加载超时，请刷新页面后重试。'
+        : '手势模型未加载完成，请刷新页面后重试。'
+    );
+    showToast('手势不可用 · 已启用鼠标操控');
+    return;
+  }
+
   setCameraPanelState('loading');
   setGestureReadout('正在唤醒手势视觉…');
 
@@ -4077,20 +4154,11 @@ async function initCamera() {
     mediaStream = stream;
     dom.camVideo.srcObject = stream;
     await dom.camVideo.play();
-    setCameraPanelState('loading', '正在加载本地手部模型…');
 
-    const model = await createHandLandmarker();
-    if (token !== cameraGeneration) {
-      try { model.close(); } catch (error) { /* 忽略 */ }
-      cameraStarting = false;
-      return;
-    }
-
-    handLandmarker = model;
-    handDebug.modelReady = true;
     cameraActive = true;
     app.cameraActive = true;
     consecutiveSendErrors = 0;
+    handDebug.modelReady = true;
     setCameraPanelState('live');
     setGestureReadout('寻找手掌…');
     dom.camConf.textContent = 'NO HAND';
@@ -4120,9 +4188,9 @@ async function initCamera() {
     } else if (error && error.name === 'NotReadableError') {
       message = '摄像头正被其他程序占用。';
     } else if (hadCamera) {
-      message = '摄像头已连接，但手势模型加载失败，请检查网络后重试。';
+      message = '摄像头已连接，但手势识别启动失败，请重试。';
     }
-    hadCamera ? console.error('[NOËL] 手势模型初始化失败', error) : null;
+    if (hadCamera) console.error('[NOËL] 摄像头或手势启动失败', error);
     setCameraPanelState('error', message);
     showToast('已切换为鼠标模式 · 拖动旋转，点击照片');
   }
@@ -4138,13 +4206,17 @@ function startDetectionLoop(token) {
     }
 
     const video = dom.camVideo;
+    const nowMs = performance.now();
+    const detectInterval = isCoarse ? 110 : 76;
     if (
       handLandmarker
       && video.readyState >= 2
       && video.videoWidth > 0
       && video.currentTime !== lastVideoTime
+      && nowMs - lastDetectAt >= detectInterval
     ) {
       lastVideoTime = video.currentTime;
+      lastDetectAt = nowMs;
       try {
         const videoWidth = video.videoWidth;
         const videoHeight = video.videoHeight;
@@ -4166,7 +4238,7 @@ function startDetectionLoop(token) {
         handDebug.videoWidth = videoWidth;
         handDebug.videoHeight = videoHeight;
 
-        const results = handLandmarker.detectForVideo(handInputCanvas, performance.now());
+        const results = handLandmarker.detect(handInputCanvas);
         handDebug.sendCount++;
         consecutiveSendErrors = 0;
 
@@ -4207,6 +4279,7 @@ dom.retryCam.addEventListener('click', () => {
 
 window.addEventListener('pagehide', () => {
   stopCamera();
+  disposeHandLandmarker();
 });
 
 /* =========================================================

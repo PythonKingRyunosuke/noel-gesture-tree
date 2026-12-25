@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET="$ROOT/vendor/mediapipe"
-VISION_VERSION="0.10.14"
+VISION_VERSION="1.5.0"
 BASE="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VISION_VERSION}"
 MODEL="https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
 

@@ -7,8 +7,6 @@ shot*.png
 .DS_Store
 
 # 手势资源由 GitHub Actions 在部署时下载；
-# 本地可用 scripts/fetch-mediapipe.sh 下载。
+# 本地可用 scripts/fetch-mediapipe.sh 下载完整资源。
 vendor/mediapipe/vision_bundle.js
-vendor/mediapipe/hand_landmarker.task
 vendor/mediapipe/wasm/
-!vendor/mediapipe/manifest.json
