@@ -5192,6 +5192,7 @@ const egg = {
   tintCanvas: null,
   glowCanvas: null,
   particles: [],
+  bokeh: [],
   sparkles: [],
   bursts: [],
   originX: 0,
@@ -5357,7 +5358,7 @@ function buildEggParticles(originX, originY) {
     }
   }
 
-  const maxParticles = isCoarse ? 3000 : 7000;
+  const maxParticles = isCoarse ? 3800 : 9200;
   const ratio = Math.min(1, maxParticles / Math.max(1, points.length / 2));
   const palette = [
     { color: 'rgba(255,235,186,1)', glow: true },
@@ -5371,8 +5372,8 @@ function buildEggParticles(originX, originY) {
     if (Math.random() > ratio) continue;
     const mx = points[i];
     const my = points[i + 1];
-    const targetX = (mx / maskWidth) * width;
-    const targetY = (my / maskHeight) * height;
+    const targetX = (mx / maskWidth) * width + (Math.random() - 0.5) * 1.8;
+    const targetY = (my / maskHeight) * height + (Math.random() - 0.5) * 1.8;
     const angle = Math.random() * TAU;
     const radius = lerp(40, Math.min(width, height) * 0.56, Math.sqrt(Math.random()));
     const paletteEntry = Math.random() < 0.08
@@ -5383,15 +5384,35 @@ function buildEggParticles(originX, originY) {
       sy: originY + Math.sin(angle) * radius,
       tx: targetX,
       ty: targetY,
-      size: isCoarse ? lerp(0.9, 2.2, Math.random()) : lerp(1.0, 2.9, Math.random()),
+      size: isCoarse ? lerp(0.45, 1.25, Math.random()) : lerp(0.45, 1.45, Math.random()),
       delay: 0.18 + (targetX / width) * 0.72 + Math.random() * 0.3,
       phase: Math.random() * TAU,
       twinkle: lerp(1.8, 5.2, Math.random()),
       color: paletteEntry.color,
-      glow: paletteEntry.glow && Math.random() < 0.72
+      glow: paletteEntry.glow && Math.random() < 0.34
     });
   }
   egg.particles = particles;
+
+  const bokeh = [];
+  const pointCount = points.length / 2;
+  const bokehCount = isCoarse ? 72 : 160;
+  for (let i = 0; i < bokehCount && pointCount > 0; i++) {
+    const index = Math.floor(Math.random() * pointCount) * 2;
+    const mx = points[index];
+    const my = points[index + 1];
+    bokeh.push({
+      x: (mx / maskWidth) * width + (Math.random() - 0.5) * 8,
+      y: (my / maskHeight) * height + (Math.random() - 0.5) * 8,
+      size: isCoarse ? lerp(4.5, 14, Math.random()) : lerp(6, 22, Math.random()),
+      phase: Math.random() * TAU,
+      speed: lerp(0.8, 2.4, Math.random()),
+      delay: 0.45 + Math.random() * 1.4,
+      alpha: lerp(0.16, 0.52, Math.random()),
+      cross: Math.random() < 0.28
+    });
+  }
+  egg.bokeh = bokeh;
 
   const sparkles = [];
   const sparkleCount = isCoarse ? 90 : 170;
@@ -5465,14 +5486,45 @@ function animateEasterEgg(timestamp) {
       particle.size
     );
     if (particle.glow) {
-      context.globalAlpha = alpha * 0.5;
+      context.globalAlpha = alpha * 0.3;
       context.drawImage(
         eggGlowSprite,
-        x - particle.size * 2.7,
-        y - particle.size * 2.7,
-        particle.size * 6.8,
-        particle.size * 6.8
+        x - particle.size * 2.1,
+        y - particle.size * 2.1,
+        particle.size * 4.9,
+        particle.size * 4.9
       );
+    }
+  }
+
+  for (const spot of egg.bokeh) {
+    const appear = smooth01(clamp((time - spot.delay) / 0.8, 0, 1));
+    if (appear <= 0) continue;
+    const pulse = 0.55 + 0.45 * Math.sin(time * spot.speed + spot.phase);
+    const alpha = appear * spot.alpha * pulse;
+    context.globalAlpha = alpha;
+    context.drawImage(
+      eggGlowSprite,
+      spot.x - spot.size,
+      spot.y - spot.size,
+      spot.size * 2,
+      spot.size * 2
+    );
+    context.globalAlpha = alpha * 0.95;
+    context.fillStyle = 'rgba(255,248,225,.96)';
+    context.beginPath();
+    context.arc(spot.x, spot.y, 0.9, 0, TAU);
+    context.fill();
+    if (spot.cross) {
+      context.globalAlpha = alpha * 0.65;
+      context.strokeStyle = 'rgba(255,242,208,.8)';
+      context.lineWidth = 0.8;
+      context.beginPath();
+      context.moveTo(spot.x - spot.size * 0.9, spot.y);
+      context.lineTo(spot.x + spot.size * 0.9, spot.y);
+      context.moveTo(spot.x, spot.y - spot.size * 0.9);
+      context.lineTo(spot.x, spot.y + spot.size * 0.9);
+      context.stroke();
     }
   }
 
