@@ -1,1 +1,1 @@
-{"ready":true,"localBundle":false,"localWasm":false,"localModel":true,"note":"Hand model is same-origin; JS bundle and WASM use MediaPipe Tasks Vision 1.5.0 from the official CDN."}
+{"ready":true,"localBundle":true,"localWasm":true,"localModel":true,"note":"All MediaPipe Tasks Vision assets are served locally."}

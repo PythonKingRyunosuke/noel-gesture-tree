@@ -3316,7 +3316,7 @@ const _cardEdge = new THREE.Vector3();
 const _cameraRight = new THREE.Vector3();
 
 function pickPhotoAtPointer() {
-  if (!pointerInside || app.mode !== 'scattered' || app.focused) return null;
+  if (!pointerInside || app.focused) return null;
   raycaster.setFromCamera(pointerNDC, camera);
   const visibleCards = photoCards.filter((card) => card.group.visible);
   const hits = raycaster.intersectObjects(visibleCards.map((card) => card.mesh), false);
@@ -3327,7 +3327,7 @@ function pickPhotoAtPointer() {
 }
 
 function pickPhotoFromHand() {
-  if (!hand.present || app.mode !== 'scattered' || app.focused) return null;
+  if (!hand.present || app.focused) return null;
   const cursorX = hand.smooth.x * window.innerWidth;
   const cursorY = hand.smooth.y * window.innerHeight;
   camera.getWorldDirection(_cameraDirection);
@@ -3355,7 +3355,7 @@ function pickPhotoFromHand() {
     const edgeX = (_cardEdge.x * 0.5 + 0.5) * window.innerWidth;
     const edgeY = (-_cardEdge.y * 0.5 + 0.5) * window.innerHeight;
     const screenRadius = Math.hypot(edgeX - screenX, edgeY - screenY);
-    const threshold = Math.max(58, screenRadius * 1.26);
+    const threshold = Math.max(84, screenRadius * 1.55);
 
     if (distance < threshold) {
       const score = distance / threshold;
@@ -3386,7 +3386,6 @@ function updateAimAndCursor() {
   }
 
   const showHandCursor = !app.focused
-    && app.mode === 'scattered'
     && hand.present
     && (hand.gesture === 'open' || hand.gesture === 'pinch' || hand.gesture === 'aim');
   dom.handCursor.classList.toggle('is-visible', showHandCursor);
@@ -3768,10 +3767,9 @@ function classifyHand(landmarks) {
 
   /* 捏合优先：拇指与食指靠近时进入抓取；其余手指张开则视为开掌。
      不要求手指张得很开，正常展开手掌即可触发。 */
-  const pinchThreshold = hand.pinch ? 0.48 : 0.36;
+  const pinchThreshold = hand.pinch ? 0.64 : 0.52;
   const isPinch = pinchRatio < pinchThreshold
-    && indexReach > 1.08
-    && indexCurl > 0.8;
+    && (extendedCount >= 2 || (indexReach > 1.1 && indexCurl > 0.9));
   const isOpen = !isPinch && extendedCount >= 3;
   const isFist = !isPinch && extendedCount <= 1;
 
@@ -3817,14 +3815,10 @@ function handlePinchAction() {
     closePhotoFocus();
     return;
   }
-  if (app.mode !== 'scattered') {
-    showToast('先张开五指散开星尘，再捏合照片');
-    return;
-  }
   if (app.handAim) {
     openPhotoFocus(app.handAim);
   } else {
-    showToast('将手掌移到一张照片上，再捏合');
+    showToast('将手掌移到一张照片上，看到金色圆环后捏合');
   }
 }
 
@@ -3851,7 +3845,7 @@ function processGestureTimeline(label, isPinch, timestamp) {
     hand.pinchSince = timestamp;
     hand.pinchFired = false;
   }
-  if (hand.pinch && !hand.pinchFired && timestamp - hand.pinchSince > 90) {
+  if (hand.pinch && !hand.pinchFired && timestamp - hand.pinchSince > 40) {
     hand.pinchFired = true;
     handlePinchAction();
   }
@@ -3902,6 +3896,13 @@ function processHandLandmarks(landmarks, score) {
 
   const previousGesture = lastHandGesture;
   lastHandGesture = label;
+  handDebug.metrics = {
+    label,
+    pinchRatio: Number(classification.pinchRatio.toFixed(3)),
+    extendedCount: classification.extendedCount,
+    isPinch: classification.isPinch,
+    isOpen: classification.isOpen
+  };
   if (!wasPresent || previousGesture !== label) updateUI();
 
   dom.camConf.textContent = `TRACK ${String(Math.round(score * 100)).padStart(2, '0')}`;
