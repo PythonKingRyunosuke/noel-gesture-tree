@@ -1458,7 +1458,7 @@ body.is-easter-egg .focus-hint {
     </div>
     <div class="gesture-item" data-gesture="twohands">
       <svg class="gesture-icon" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><use href="#i-twohands"></use></svg>
-      <div class="gesture-copy"><b>双手拉开</b><small>控制展开程度</small></div>
+      <div class="gesture-copy"><b>双手拉开</b><small>展开 / 转镜头</small></div>
     </div>
     <div class="gesture-item" data-gesture="pinch">
       <svg class="gesture-icon" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><use href="#i-pinch"></use></svg>
@@ -1625,7 +1625,10 @@ const pair = {
   distance: 0,
   smooth: 0,
   expand: 0,
-  lastSeen: 0
+  lastSeen: 0,
+  centerX: 0,
+  centerY: 0,
+  lastCenter: null
 };
 
 const orbit = {
@@ -3569,7 +3572,7 @@ function updateUI() {
   } else if (pair.active) {
     name = '双手';
     english = 'TWO HANDS';
-    description = '双手拉开或合拢，控制圣诞树的展开程度。';
+    description = '双手拉开控制展开，双手同步移动旋转镜头。';
     stepIndex = app.mode === 'scattered' ? 1 : 0;
   } else if (app.mode === 'closed') {
     name = '合拢';
@@ -3946,7 +3949,7 @@ const handDebug = {
   videoHeight: 0,
   modelReady: false
 };
-window.__NOEL_DEBUG = { hand, pair, app, handDebug };
+window.__NOEL_DEBUG = { hand, pair, orbit, app, handDebug };
 
 /* 先把视频裁成与取景器一致的 4:3 画幅再送进 MediaPipe，
    可以避免宽画幅里手掌过小导致漏检。 */
@@ -4274,6 +4277,7 @@ function updatePairControl(landmarksList, timestamp) {
     if (pair.active) {
       pair.active = false;
       pair.expand = 0;
+      pair.lastCenter = null;
       updateUI();
     }
     return false;
@@ -4282,6 +4286,8 @@ function updatePairControl(landmarksList, timestamp) {
   const first = handPalmCenterNormalized(landmarksList[0]);
   const second = handPalmCenterNormalized(landmarksList[1]);
   const separation = Math.hypot(first.x - second.x, first.y - second.y);
+  const centerX = (first.x + second.x) * 0.5;
+  const centerY = (first.y + second.y) * 0.5;
   const wasActive = pair.active;
   pair.distance = separation;
   pair.smooth = wasActive ? lerp(pair.smooth, separation, 0.24) : separation;
@@ -4290,13 +4296,34 @@ function updatePairControl(landmarksList, timestamp) {
   pair.lastSeen = timestamp;
   app.morphTarget = pair.expand;
 
+  if (!wasActive || !pair.lastCenter) {
+    pair.centerX = centerX;
+    pair.centerY = centerY;
+    pair.lastCenter = { x: centerX, y: centerY };
+  } else {
+    pair.centerX = lerp(pair.centerX, centerX, 0.34);
+    pair.centerY = lerp(pair.centerY, centerY, 0.34);
+    let dx = pair.centerX - pair.lastCenter.x;
+    let dy = pair.centerY - pair.lastCenter.y;
+    const deadZone = 0.0032;
+    dx = Math.abs(dx) > deadZone ? dx : 0;
+    dy = Math.abs(dy) > deadZone ? dy : 0;
+
+    if (dx !== 0 || dy !== 0) {
+      orbit.targetTheta -= dx * 2.9;
+      orbit.targetPhi = clamp(orbit.targetPhi + dy * 1.75, 0.71, 1.57);
+      app.lastInput = timestamp;
+    }
+    pair.lastCenter = { x: pair.centerX, y: pair.centerY };
+  }
+
   const nextMode = pair.expand > 0.5 ? 'scattered' : 'closed';
   if (wasActive === false) {
     clearAirWriting();
     resetSecretSequence();
     app.mode = nextMode;
     updateUI();
-    showToast('双手模式 · 拉开或合拢控制圣诞树');
+    showToast('双手模式 · 距离展开 · 同步移动转镜头');
   } else if (nextMode !== app.mode) {
     app.mode = nextMode;
     updateUI();
@@ -4367,7 +4394,7 @@ function processHandLandmarks(landmarks, score) {
   dom.camConf.textContent = `TRACK ${String(Math.round(score * 100)).padStart(2, '0')}`;
 
   if (pair.active) {
-    setGestureReadout('双手 · 拉开或合拢');
+    setGestureReadout('双手 · 拉开 / 移动镜头');
   } else if (air.pointing || air.active) {
     setGestureReadout('空中书写 · 画 Q → Y → L');
   } else if (!app.focused && (secret.progress > 0 || secret.triggering)) {
