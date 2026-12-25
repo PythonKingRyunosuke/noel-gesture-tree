@@ -5283,6 +5283,22 @@ const AIR_TEMPLATE_RAW = [
   {
     letter: '7',
     points: [[0.25, 0.1], [0.76, 0.1], [0.67, 0.36], [0.3, 0.86]]
+  },
+  {
+    letter: '7',
+    points: [[0.31, 0.14], [0.71, 0.13], [0.61, 0.45], [0.33, 0.9]]
+  },
+  {
+    letter: '7',
+    points: [[0.14, 0.2], [0.86, 0.16], [0.5, 0.5], [0.36, 0.9]]
+  },
+  {
+    letter: '7',
+    points: [[0.22, 0.08], [0.78, 0.08], [0.9, 0.24], [0.3, 0.9]]
+  },
+  {
+    letter: '7',
+    points: [[0.18, 0.24], [0.82, 0.1], [0.4, 0.9]]
   }
 ];
 
@@ -5298,7 +5314,7 @@ function classifyAirStroke(points) {
   if (!points || points.length < 2) return { letter: null, score: Infinity };
   let total = 0;
   for (let i = 1; i < points.length; i++) total += airDistance(points[i - 1], points[i]);
-  if (total < 50) return { letter: null, score: Infinity };
+  if (total < 28) return { letter: null, score: Infinity };
 
   const normalized = normalizeAirStroke(points, 48);
   if (!normalized) return { letter: null, score: Infinity };
@@ -5307,8 +5323,8 @@ function classifyAirStroke(points) {
 
   for (const template of AIR_TEMPLATES) {
     for (const candidate of [normalized, reversed]) {
-      for (let step = -2; step <= 2; step++) {
-        const rotated = rotateAirStroke(candidate, step * 0.075);
+      for (let step = -4; step <= 4; step++) {
+        const rotated = rotateAirStroke(candidate, step * 0.085);
         const score = Math.min(
           airPathDistance(rotated, template.points),
           airPathDistance([...rotated].reverse(), template.points)
@@ -5318,7 +5334,7 @@ function classifyAirStroke(points) {
     }
   }
 
-  if (best.score > 0.34) return { letter: null, score: best.score };
+  if (best.score > 0.46) return { letter: null, score: best.score };
   return best;
 }
 
@@ -5354,7 +5370,8 @@ window.addEventListener('resize', resizeAirCanvas);
 function isAirPointing(classification) {
   if (!classification || !classification.extendedFlags) return false;
   const [index, middle, ring, pinky] = classification.extendedFlags;
-  return Boolean(index) && !middle && !ring && !pinky && !classification.isPinch;
+  const otherExtended = [middle, ring, pinky].filter(Boolean).length;
+  return Boolean(index) && otherExtended <= 1 && !classification.isPinch;
 }
 
 function airTipPoint(landmarks) {
@@ -5414,7 +5431,7 @@ function finishAirStroke(showFailure = true) {
   if (points.length < 2) return;
   let total = 0;
   for (let i = 1; i < points.length; i++) total += airDistance(points[i - 1], points[i]);
-  if (total < 70) {
+  if (total < 42) {
     if (showFailure) dom.secretHint.textContent = '写大一点 · 用食指在空中书写';
     return;
   }
@@ -5483,7 +5500,7 @@ function updateAirWritingTimeout(timestamp) {
     cancelAirStroke(true);
     return;
   }
-  if (timestamp - air.lastMoveAt > 650) {
+  if (timestamp - air.lastMoveAt > 500) {
     finishAirStroke(true);
   }
 }
